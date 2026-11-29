@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>لوحة المدير - الحضور والانصراف</title>
+<title>لوحة الإدارة - الحضور والانصراف</title>
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <style>
@@ -34,13 +34,14 @@
 <link rel="icon" href="logo">
 <meta name="theme-color" content="#1f6feb">
 </head>
-<body>
-<header><div class="brand"><img class="company-logo hidden" alt=""><h1><span class="company-name"></span> · <span id="panelTitle">لوحة المدير</span></h1></div><span><a href="index.html">صفحة الموظف</a> &nbsp; <a href="#" id="logout" class="hidden">خروج</a></span></header>
+<body class="logged-out">
+<header><div class="brand"><img class="company-logo hidden" alt=""><span class="brand-mark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M7 11a5 5 0 0 1 10 0v2"/><path d="M9.5 17c.8-1.6.8-3.4.8-5a1.7 1.7 0 0 1 3.4 0c0 2.2-.4 4.4-1.5 6.4"/><path d="M4.5 14c.3-1 .3-2 .3-3a7.2 7.2 0 0 1 12.2-5.2"/><path d="M19 9c.3 1 .3 2 .3 3.3 0 2.6-.4 5-1.2 7"/></svg></span><h1><span class="company-name"></span> · <span id="panelTitle">لوحة المدير</span></h1></div><span><a href="index.html">تطبيق الموظف</a><a href="#" id="logout" class="hidden">تسجيل الخروج</a></span></header>
 <div id="subBar" class="subbar hidden"></div>
 <div id="warnBar" class="warnbar hidden"></div>
 <main>
-  <div class="card narrow" id="loginBox">
-    <label for="user">اسم المستخدم <span class="muted">(المدير يتركه فارغ)</span></label>
+  <div class="card narrow auth" id="loginBox">
+    <div class="auth-head"><div class="brand-mark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M7 11a5 5 0 0 1 10 0v2"/><path d="M9.5 17c.8-1.6.8-3.4.8-5a1.7 1.7 0 0 1 3.4 0c0 2.2-.4 4.4-1.5 6.4"/><path d="M4.5 14c.3-1 .3-2 .3-3a7.2 7.2 0 0 1 12.2-5.2"/><path d="M19 9c.3 1 .3 2 .3 3.3 0 2.6-.4 5-1.2 7"/></svg></div><h2>لوحة الإدارة</h2><p>سجّل الدخول لمتابعة الحضور والرواتب</p></div>
+    <label for="user">اسم المستخدم <span class="muted">(يتركه المدير فارغاً)</span></label>
     <input id="user" dir="ltr" autocapitalize="off" autocomplete="username">
     <label for="pass">كلمة المرور</label>
     <input id="pass" type="password" dir="ltr" autocomplete="current-password">
@@ -48,20 +49,23 @@
     <div class="msg" id="loginMsg"></div>
   </div>
 
-  <div id="app" class="hidden">
-    <div class="tabs">
-      <button data-tab="today" class="active">اليوم</button>
-      <button data-tab="requests" class="adminOnly">الطلبات<span class="cnt" id="reqCnt"></span></button>
-      <button data-tab="employees">الموظفين</button>
-      <button data-tab="map">الخريطة</button>
-      <button data-tab="sites">المواقع</button>
-      <button data-tab="leaves">الإجازات</button>
-      <button data-tab="payroll">الرواتب</button>
-      <button data-tab="report">التقارير</button>
-      <button data-tab="news" class="adminOnly">التعاميم</button>
-      <button data-tab="settings">الإعدادات</button>
-      <button data-tab="billing" class="adminOnly">الاشتراك</button>
+  <div id="app" class="hidden shell">
+    <div class="tabs" data-title="القائمة الرئيسية">
+      <button data-tab="today" class="active"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="17" rx="3"/><path d="M3 9h18M8 2v4M16 2v4"/><path d="m9 15 2 2 4-4"/></svg><span>لوحة اليوم</span></button>
+      <button data-tab="requests" class="adminOnly"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/><path d="M9 13h6M9 17h4"/></svg><span>الطلبات</span><span class="cnt" id="reqCnt"></span></button>
+      <button data-tab="employees"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18.5 14.8c1.7.8 2.7 2.6 3 5.2"/></svg><span>الموظفون</span></button>
+      <button data-tab="map"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4 3 6.5v13.5l6-2.5 6 2.5 6-2.5V4l-6 2.5z"/><path d="M9 4v13.5M15 6.5V20"/></svg><span>الخريطة</span></button>
+      <button data-tab="sites"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg><span>مواقع العمل</span></button>
+      <button data-tab="leaves"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22V12"/><path d="M12 12C12 7 8 4 3 4c0 5 4 8 9 8zM12 12c0-5 4-8 9-8 0 5-4 8-9 8z"/></svg><span>الإجازات</span></button>
+      <button data-tab="payroll"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="6" width="19" height="13" rx="3"/><circle cx="12" cy="12.5" r="2.6"/><path d="M6 9.5v.01M18 15.5v.01"/></svg><span>الرواتب</span></button>
+      <button data-tab="report"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span>التقارير</span></button>
+      <div class="sep"></div>
+      <button data-tab="news" class="adminOnly"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11v3a1 1 0 0 0 1 1h2l5 4V6L6 10H4a1 1 0 0 0-1 1z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg><span>التعاميم</span></button>
+      <button data-tab="settings"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span>الإعدادات</span></button>
+      <button data-tab="billing" class="adminOnly"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="3"/><path d="M2 10h20M6 15h4"/></svg><span>الاشتراك</span></button>
     </div>
+
+    <div class="page-head"><div><h2 id="pageTitle">لوحة اليوم</h2><p id="pageSub"></p></div></div>
 
     <!-- اليوم -->
     <section id="tab-today">
@@ -69,7 +73,7 @@
         <div class="stat"><div class="n" id="sTotal">0</div><div class="l">عدد الموظفين</div></div>
         <div class="stat"><div class="n" id="sPresent" style="color:var(--green)">0</div><div class="l">حاضر</div></div>
         <div class="stat"><div class="n" id="sLate" style="color:var(--amber)">0</div><div class="l">متأخر</div></div>
-        <div class="stat"><div class="n" id="sNot" style="color:var(--red)">0</div><div class="l">ما بصم / غائب</div></div>
+        <div class="stat"><div class="n" id="sNot" style="color:var(--red)">0</div><div class="l">لم يسجّل / غائب</div></div>
         <div class="stat"><div class="n" id="sLeave" style="color:var(--primary)">0</div><div class="l">إجازة</div></div>
       </div>
       <div class="card" id="sumCard">
@@ -78,9 +82,9 @@
         <div class="sumtext" id="sumText">...</div>
         <div class="muted" id="sumNote"></div>
       </div>
-      <div class="card hello" id="shareCard"><div><b>رابط البرنامج للموظفين</b><div class="muted">دزّه للموظفين أو خليهم يصوّرون الـ QR من التطبيق، ويدخلون باليوزر اللي تسويه إلهم من تبويب الموظفين. رمز شركتكم: <b dir="ltr" class="slugCode"></b></div>
-        <div dir="ltr" style="margin-top:6px;font-weight:700" id="shareLink"></div><button class="secondary small-btn" style="margin-top:8px" id="shareBtn">نسخ الرابط</button><div class="muted" style="margin-top:10px">🖥️ لوحة المدير من الحاسبة: <b dir="ltr" id="adminLink"></b></div></div>
-        <div style="text-align:center"><img id="qrImg" alt="QR" style="width:130px;height:130px"><div class="muted">الموظف يصوّره من التطبيق</div></div></div>
+      <div class="card hello" id="shareCard"><div><b>رابط الشركة للموظفين</b><div class="muted">أرسله إلى الموظفين أو اطلب منهم مسح رمز QR من التطبيق، ثم يدخلون بالحسابات التي تنشئها لهم من صفحة الموظفين. رمز شركتكم: <b dir="ltr" class="slugCode"></b></div>
+        <div dir="ltr" style="margin-top:6px;font-weight:700" id="shareLink"></div><button class="secondary small-btn" style="margin-top:8px" id="shareBtn">نسخ الرابط</button><div class="muted" style="margin-top:10px">🖥️ لوحة الإدارة من الحاسوب: <b dir="ltr" id="adminLink"></b></div></div>
+        <div style="text-align:center"><img id="qrImg" alt="QR" style="width:130px;height:130px"><div class="muted">يمسحه الموظف من التطبيق</div></div></div>
       <div class="card"><div class="muted" id="todayDate"></div><div class="table-wrap"><table id="todayTable"></table></div></div>
     </section>
 
@@ -92,10 +96,10 @@
 
     <!-- مواقع العمل وزيارات الفنيين -->
     <section id="tab-sites" class="hidden">
-      <div class="card"><h3 style="margin-top:0">🟢 مين بالمواقع هسة</h3><div id="liveSites" class="muted">—</div></div>
+      <div class="card"><h3 style="margin-top:0">🟢 من في المواقع الآن</h3><div id="liveSites" class="muted">—</div></div>
       <div class="card">
         <div class="hello" style="margin:0"><h3 style="margin:0">مواقع العمل</h3><button id="addSiteBtn" class="adminOnly">+ إضافة موقع</button></div>
-        <p class="muted" style="margin:6px 0 10px">الموظف المربوط بمواقع يكدر يبصم حضور بأي موقع منها، ويسجّل وصوله وخروجه من كل موقع ويكتب تقرير عن شغله.</p>
+        <p class="muted" style="margin:6px 0 10px">يستطيع الموظف المرتبط بمواقع أن يسجّل حضوره في أي منها، وأن يسجّل وصوله إلى كل موقع وخروجه منه مع تقرير عن عمله.</p>
         <div class="table-wrap"><table id="siteTable"></table></div>
       </div>
       <div class="card">
@@ -127,12 +131,12 @@
         </div>
         <button style="margin-top:12px" id="lAdd">حفظ الإجازة</button>
         <div class="msg" id="lMsg"></div>
-        <p class="muted">الإجازة هنا مدفوعة (ما تنخصم من الراتب) وتنخصم من رصيد إجازات الموظف. «كل الموظفين» تنحسب عطلة رسمية وما تنخصم من الرصيد. أي يوم دوام ما بيه بصمة وما مسجّلة له إجازة يُحسب غياب وينخصم من الراتب.</p>
+        <p class="muted">الإجازة هنا مدفوعة (لا تُخصم من الراتب) وتُخصم من رصيد إجازات الموظف. أما خيار «جميع الموظفين» فيُحتسب عطلة رسمية ولا يُخصم من الرصيد. وكل يوم عمل بلا بصمة ولا إجازة مسجّلة يُحتسب غياباً ويُخصم من الراتب.</p>
       </div>
       <div class="card">
         <div class="row" style="align-items:end"><div><label>الشهر</label><input type="month" id="lMonth"></div><div></div></div>
         <h3>أيام الغياب</h3>
-        <p class="muted" style="margin-top:0">اضغط «إجازة مدفوعة» جنب اليوم حتى ما ينخصم.</p>
+        <p class="muted" style="margin-top:0">اضغط «إجازة مدفوعة» بجانب اليوم حتى لا يُخصم.</p>
         <div class="table-wrap"><table id="absentTable"></table></div>
         <h3>الإجازات المسجّلة</h3>
         <div class="table-wrap"><table id="leaveTable"></table></div>
@@ -169,7 +173,7 @@
       <div class="card">
         <div class="hello" style="margin:0"><h3 style="margin:0">طلبات الإجازات والسلف</h3>
           <select id="rqFilter" style="width:auto"><option value="pending">تنتظر ردك</option><option value="">الكل</option><option value="approved">الموافق عليها</option><option value="rejected">المرفوضة</option></select></div>
-        <p class="muted" style="margin:6px 0 0">الموظف يطلب من التطبيق. الموافقة على الإجازة تسجلها إجازة مدفوعة تلقائياً، والموافقة على السلفة تنضاف لسلف هذا الشهر بالرواتب. الموظف يوصله إشعار بالرد.</p>
+        <p class="muted" style="margin:6px 0 0">يقدّم الموظف طلبه من التطبيق. الموافقة على الإجازة تسجّلها إجازة مدفوعة تلقائياً، والموافقة على السلفة تضيفها إلى سلف هذا الشهر في الرواتب. ويصل الموظفَ إشعارٌ بالرد.</p>
         <div id="rqList"></div>
       </div>
     </section>
@@ -177,8 +181,8 @@
     <!-- الخريطة -->
     <section id="tab-map" class="hidden">
       <div class="card">
-        <div class="hello" style="margin:0"><h3 style="margin:0">🗺️ وين موظفينك اليوم</h3><button class="secondary small-btn" id="mapRefresh">تحديث</button></div>
-        <p class="muted" style="margin:6px 0 10px">كل موظف يطلع بآخر مكان بصم منه أو سجّل وصول/خروج من موقع اليوم. البرنامج ما يتتبع الموظف طول الوقت، يحفظ مكانه بس وقت البصمة. <span class="mdot" style="background:#16a36a"></span>بالدوام <span class="mdot" style="background:#6a7389"></span>طلع <span class="mdot" style="background:#3b7bf6"></span>بموقع عمل</p>
+        <div class="hello" style="margin:0"><h3 style="margin:0">🗺️ أين موظفوك اليوم</h3><button class="secondary small-btn" id="mapRefresh">تحديث</button></div>
+        <p class="muted" style="margin:6px 0 10px">يظهر كل موظف في آخر مكان سجّل منه بصمة أو وصولاً أو خروجاً اليوم. لا يتتبّع النظام الموظف باستمرار، وإنما يحفظ موقعه لحظة البصمة فقط. <span class="mdot" style="background:#16a36a"></span>في الدوام <span class="mdot" style="background:#6a7389"></span>غادر <span class="mdot" style="background:#3b7bf6"></span>في موقع عمل</p>
         <div id="map"></div>
         <div class="mlist" id="mapList"></div>
       </div>
@@ -190,9 +194,9 @@
         <h3 style="margin-top:0">📢 تعميم جديد للموظفين</h3>
         <label>العنوان</label><input id="anTitle" maxlength="120" placeholder="مثلاً: عطلة يوم الخميس">
         <label>التفاصيل (اختياري)</label><textarea id="anBody" rows="4" maxlength="2000" style="width:100%;font:inherit;padding:10px;border-radius:8px;border:1px solid #d9dee8"></textarea>
-        <button style="width:100%;margin-top:12px" id="anSend">إرسال لكل الموظفين</button>
+        <button style="width:100%;margin-top:12px" id="anSend">إرسال إلى جميع الموظفين</button>
         <div class="msg" id="anMsg"></div>
-        <p class="muted">يطلع بالتطبيق عند كل موظف، ويوصل إشعار للي مفعّلين التنبيهات.</p>
+        <p class="muted">يظهر في تطبيق كل موظف، ويصل إشعار لمن فعّل التنبيهات.</p>
       </div>
       <div class="card"><h3 style="margin-top:0">التعاميم السابقة</h3><div class="table-wrap"><table id="anTable"></table></div></div>
     </section>
@@ -201,20 +205,20 @@
     <section id="tab-billing" class="hidden">
       <div class="card narrow" id="billStatus"></div>
       <div class="card">
-        <h3 style="margin-top:0">1. اختار الباقة</h3>
+        <h3 style="margin-top:0">1. اختر الباقة</h3>
         <div class="plans" id="billPlans"></div>
         <h3>2. ادفع</h3>
         <div class="payinfo" id="payInfo"></div>
-        <h3>3. ارفع الوصل</h3>
+        <h3>3. ارفع الإيصال</h3>
         <div class="row">
           <div><label>طريقة الدفع</label><select id="payMethod"><option>زين كاش</option><option>كي كارد / ماستر</option><option>آسيا حوالة</option><option>تحويل بنكي</option><option>نقداً</option></select></div>
           <div><label>رقم العملية (اختياري)</label><input id="payRef" dir="ltr"></div>
         </div>
-        <label>صورة الوصل أو سكرين شوت التحويل</label><input type="file" id="payReceipt" accept="image/*">
+        <label>صورة الإيصال أو لقطة شاشة للتحويل</label><input type="file" id="payReceipt" accept="image/*">
         <img id="payPreview" class="hidden" style="max-height:160px;margin-top:8px;border-radius:8px" alt="">
         <button style="width:100%;margin-top:14px" id="paySend">إرسال للتأكيد</button>
         <div class="msg" id="payMsg"></div>
-        <p class="muted">نتأكد من الدفعة ونفعّل الباقة، وعادةً خلال ساعات. التمديد ينضاف لنهاية اشتراككم الحالي.</p>
+        <p class="muted">نتحقق من الدفعة ونفعّل الباقة، عادةً خلال ساعات. تُضاف مدة التجديد إلى نهاية اشتراككم الحالي.</p>
       </div>
       <div class="card"><h3 style="margin-top:0">دفعاتكم</h3><div class="table-wrap"><table id="payTable2"></table></div></div>
     </section>
@@ -223,32 +227,32 @@
     <section id="tab-settings" class="hidden">
       <div class="card narrow">
         <h3 style="margin-top:0">مكان البصمة</h3>
-        <p class="muted">الموظف ما يكدر يبصم إلا إذا كان داخل هذا المكان. وكَف بمكان العمل واضغط الزر حتى ياخذ موقعك الحالي.</p>
+        <p class="muted">لا يستطيع الموظف تسجيل البصمة إلا من داخل هذا المكان. قف في مكان العمل واضغط الزر ليُؤخذ موقعك الحالي.</p>
         <button class="secondary" style="width:100%" id="useMyLoc">📍 استخدم موقعي الحالي كمكان العمل</button>
         <div class="row">
           <div><label>خط العرض</label><input id="sLat" dir="ltr"></div>
           <div><label>خط الطول</label><input id="sLng" dir="ltr"></div>
         </div>
-        <label>المسافة المسموحة حول المكان (متر)</label><input type="number" min="10" id="sRadius">
+        <label>المسافة المسموح بها حول المكان (بالمتر)</label><input type="number" min="10" id="sRadius">
         <p class="muted" id="locView"></p>
-        <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="sDeviceLock" style="width:auto"> كل موظف يبصم من تلفونه بس (قفل الجهاز)</label>
-        <p class="muted" style="margin-top:4px">الحساب ينربط بأول تلفون يدخل منه، وتلفون واحد ما يبصم لحسابين. إذا موظف غيّر تلفونه، فك الربط من صفحة الموظفين.</p>
-        <label style="display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" id="sSelfie" style="width:auto"> سيلفي ويا كل بصمة (يمنع واحد يبصم عن غيره)</label>
-        <p class="muted" style="margin-top:4px">الموظف يصوّر وجهه وقت البصمة، والصورة تطلع لك جنب وقت البصمة 📷. الصور تنمسح وحدها بعد 60 يوم.</p>
+        <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="sDeviceLock" style="width:auto"> كل موظف يسجّل من هاتفه فقط (قفل الجهاز)</label>
+        <p class="muted" style="margin-top:4px">يرتبط الحساب بأول هاتف يُسجَّل الدخول منه، ولا يسجّل هاتف واحد لحسابين. إذا غيّر موظف هاتفه، فُكّ الربط من صفحة الموظفين.</p>
+        <label style="display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" id="sSelfie" style="width:auto"> صورة شخصية مع كل بصمة (تمنع التسجيل نيابةً عن الآخرين)</label>
+        <p class="muted" style="margin-top:4px">يلتقط الموظف صورة لوجهه عند البصمة، وتظهر لك بجانب وقتها 📷. تُحذف الصور تلقائياً بعد 60 يوماً.</p>
         <h3>ملخص اليوم على واتساب</h3>
-        <p class="muted" style="margin-top:0">كل يوم بالوقت اللي تحدده يتجهز ملخص: منو حضر، منو متأخر، منو ما بصم، ومنو بالمواقع. تشوفه بتبويب «اليوم» وترسله بضغطة لواتساب. إذا عندك رابط Webhook (n8n) ينرسل له تلقائياً.</p>
+        <p class="muted" style="margin-top:0">في الوقت الذي تحدده يُعدّ كل يوم ملخص بمن حضر ومن تأخر ومن لم يسجّل ومن في المواقع. تجده في «لوحة اليوم» وترسله إلى واتساب بضغطة، وإذا كان لديك رابط Webhook (n8n) يُرسل إليه تلقائياً.</p>
         <div class="row">
           <div><label>وقت الملخص</label><input type="time" id="sSumTime"></div>
           <div><label>رقم واتساب المدير</label><input id="sSumPhone" dir="ltr" inputmode="tel" placeholder="07xxxxxxxxx"></div>
         </div>
         <h3>هوية الشركة</h3>
-        <label>اسم الشركة (يطلع بالبرنامج وبفورمة الراتب)</label><input id="sCompany">
-        <label>شعار الشركة (PNG أو JPG، يطلع بالبرنامج وأيقونة التلفون وفورمة الراتب)</label>
+        <label>اسم الشركة (يظهر في النظام وكشف الراتب)</label><input id="sCompany">
+        <label>شعار الشركة (PNG أو JPG، يظهر في النظام وأيقونة الهاتف وكشف الراتب)</label>
         <div class="row" style="align-items:center"><img id="logoPreview" class="hidden" style="max-height:56px;max-width:120px;flex:0 0 auto;min-width:0" alt="">
           <input type="file" id="sLogo" accept="image/png,image/jpeg,image/webp,image/svg+xml">
           <button class="secondary small-btn hidden" id="sLogoDel" style="flex:0 0 auto;min-width:0">حذف الشعار</button></div>
         <div class="row">
-          <div><label>لون البرنامج</label><input type="color" id="sColor" style="height:44px;padding:4px"></div>
+          <div><label>لون النظام</label><input type="color" id="sColor" style="height:44px;padding:4px"></div>
           <div><label>العملة</label><input id="sCurrency" placeholder="د.ع"></div>
         </div>
         <label>المنطقة الزمنية</label>
@@ -259,64 +263,64 @@
           <option value="Asia/Damascus">سوريا</option><option value="Asia/Beirut">لبنان</option><option value="Africa/Cairo">مصر</option>
           <option value="Asia/Tehran">إيران</option><option value="Europe/Istanbul">تركيا</option>
         </select>
-        <label>ملاحظة تطلع للموظفين بصفحة الدخول (اختياري)</label><input id="sSupport" placeholder="مثلاً: نسيت الباسورد؟ راجع الموارد البشرية 07xx">
+        <label>ملاحظة تظهر للموظفين في صفحة الدخول (اختياري)</label><input id="sSupport" placeholder="مثلاً: نسيت كلمة المرور؟ راجع الموارد البشرية 07xx">
         <h3>الرواتب</h3>
         <label>عدد أيام القسمة (اليومية = الراتب ÷ هذا الرقم)</label><input type="number" min="1" max="31" id="sMonthDays">
-        <label>سماحية التأخير الشهرية (دقيقة، توتل الشهر كله)</label><input type="number" min="0" id="sAllowance">
+        <label>سماحية التأخير الشهرية (بالدقائق، لمجموع الشهر)</label><input type="number" min="0" id="sAllowance">
         <label>سعر ساعة التأخير (بعملة الشركة)</label><input type="number" min="0" id="sLateRate">
         <label>سعر ساعة الإضافي (بعملة الشركة)</label><input type="number" min="0" id="sOTRate">
-        <label>أيام الإجازة المدفوعة لكل موظف بالشهر (تتجمع إذا ما ياخذها)</label><input type="number" min="0" max="10" step="0.5" id="sLeaveMonthly">
-        <label>يبدي احتساب رصيد الإجازات من شهر</label><input type="month" id="sLeaveStart">
+        <label>أيام الإجازة المدفوعة لكل موظف شهرياً (تتراكم إن لم تُستخدم)</label><input type="number" min="0" max="10" step="0.5" id="sLeaveMonthly">
+        <label>يبدأ احتساب رصيد الإجازات من شهر</label><input type="month" id="sLeaveStart">
         <label>أيام العطلة الأسبوعية</label>
         <div class="row" id="weekendBox"></div>
         <h3>ربط خارجي Webhook (رسالة لكل بصمة)</h3>
-        <p class="muted" style="margin-top:0">كل ما موظف يبصم حضور أو انصراف، البرنامج يدز لهذا الرابط اسمه ووقته. ينفع ويا n8n أو Zapier أو أي نظام. إذا الرابط عطلان البصمة تنحفظ عادي.</p>
+        <p class="muted" style="margin-top:0">عند كل بصمة حضور أو انصراف يرسل النظام اسم الموظف ووقته إلى هذا الرابط. يعمل مع n8n أو Zapier أو أي نظام آخر. وإذا تعطّل الرابط تُحفظ البصمة كالمعتاد.</p>
         <label>رابط Webhook</label><input id="sWebhook" dir="ltr" placeholder="https://.../webhook/...">
         <button class="secondary" style="margin-top:8px" id="sWebhookTest">تجربة الرابط</button>
         <div class="msg" id="whMsg"></div>
         <h3>التنبيهات</h3>
         <label>تذكير قبل بداية الدوام بـ (دقائق)</label><input type="number" min="0" id="sRB">
-        <label>تذكير ثاني إذا ما بصم بعد بداية الدوام بـ (دقائق)</label><input type="number" min="0" id="sRL">
+        <label>تذكير ثانٍ إن لم يسجّل بعد بداية الدوام بـ (دقائق)</label><input type="number" min="0" id="sRL">
         <label>تذكير الانصراف بعد نهاية الدوام بـ (دقائق)</label><input type="number" min="0" id="sRO">
         <h3>حساب المحاسب</h3>
-        <p class="muted" style="margin-top:0">المحاسب يدخل من نفس الصفحة باسم المستخدم والباسورد. يشوف الرواتب والتقارير ويطبع الفورمات وينزّل الإكسل، ويضيف ويعدّل الموظفين (وكل تعديل يطلع بسجل التغييرات). ما يگدر يغيّر الإجازات أو الغياب أو الإعدادات، ولا يفك ربط الجهاز.</p>
+        <p class="muted" style="margin-top:0">يدخل المحاسب من الصفحة نفسها باسم المستخدم وكلمة المرور. يطّلع على الرواتب والتقارير ويطبع الكشوف ويصدّر ملفات Excel، ويضيف الموظفين ويعدّلهم (ويُسجَّل كل تعديل في سجل التغييرات). ولا يستطيع تغيير الإجازات أو الغياب أو الإعدادات، ولا فكّ ربط الأجهزة.</p>
         <div class="row">
-          <div><label>اسم المستخدم (اتركه فارغ حتى توقف الحساب)</label><input id="sAccUser" dir="ltr" autocapitalize="off" autocomplete="off"></div>
-          <div><label>باسورد المحاسب <span class="muted" id="sAccHint"></span></label><input id="sAccPass" type="password" dir="ltr" autocomplete="new-password"></div>
+          <div><label>اسم المستخدم (اتركه فارغاً لإيقاف الحساب)</label><input id="sAccUser" dir="ltr" autocapitalize="off" autocomplete="off"></div>
+          <div><label>كلمة مرور المحاسب <span class="muted" id="sAccHint"></span></label><input id="sAccPass" type="password" dir="ltr" autocomplete="new-password"></div>
         </div>
-        <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="sAccAdjust" style="width:auto"> المحاسب يگدر يكتب المكافآت والسلف</label>
+        <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="sAccAdjust" style="width:auto"> يستطيع المحاسب إدخال المكافآت والسلف</label>
         <button style="width:100%;margin-top:14px" id="sSave">حفظ الإعدادات</button>
         <div class="msg" id="sMsg"></div>
       </div>
       <div class="card narrow" id="adminPwCard">
-        <h3 style="margin-top:0">تغيير باسورد المدير</h3>
-        <label>الباسورد الحالي</label><input type="password" id="apOld" dir="ltr" autocomplete="current-password">
-        <label>الباسورد الجديد (8 أحرف أو أكثر)</label><input type="password" id="apNew" dir="ltr" autocomplete="new-password">
+        <h3 style="margin-top:0">تغيير كلمة مرور المدير</h3>
+        <label>كلمة المرور الحالية</label><input type="password" id="apOld" dir="ltr" autocomplete="current-password">
+        <label>كلمة المرور الجديدة (8 أحرف على الأقل)</label><input type="password" id="apNew" dir="ltr" autocomplete="new-password">
         <button class="secondary" style="margin-top:12px" id="apBtn">تغيير</button>
         <div class="msg" id="apMsg"></div>
       </div>
       <div class="card" style="border:1px solid var(--red)">
         <h3 style="margin-top:0;color:var(--red)">تصفير بيانات التجربة</h3>
-        <p class="muted" style="margin-top:0">استعمله مرة وحدة قبل ما تبدي تعتمد البرنامج. يمسح كل البصمات والإجازات والسلف والمكافآت وسجل التغييرات، ورصيد الإجازات يبدي من جديد من هذا الشهر. الموظفين ورواتبهم ودواماتهم والإعدادات تبقى مثل ما هي. قبل المسح تنحفظ نسخة احتياطية بالسيرفر.</p>
-        <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="rsUnbind" style="width:auto"> فك ربط كل التلفونات هم (إذا جرّبتوا من تلفونات غير تلفونات الموظفين)</label>
-        <label>اكتب كلمة <b>تصفير</b> حتى نتأكد</label><input id="rsConfirm" autocomplete="off">
+        <p class="muted" style="margin-top:0">استخدمه مرة واحدة قبل اعتماد النظام فعلياً. يحذف جميع البصمات والإجازات والسلف والمكافآت وسجل التغييرات، ويبدأ رصيد الإجازات من جديد من هذا الشهر. ويبقى الموظفون ورواتبهم ودواماتهم والإعدادات كما هي. وتُحفظ نسخة احتياطية على الخادم قبل الحذف.</p>
+        <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="rsUnbind" style="width:auto"> فكّ ربط جميع الهواتف أيضاً (إذا جرّبتم من هواتف غير هواتف الموظفين)</label>
+        <label>اكتب كلمة <b>تصفير</b> للتأكيد</label><input id="rsConfirm" autocomplete="off">
         <button style="width:100%;margin-top:12px;background:var(--red)" id="rsBtn">تصفير البيانات</button>
         <div class="msg" id="rsMsg"></div>
       </div>
       <div class="card">
         <h3 style="margin-top:0">سجل التغييرات</h3>
-        <p class="muted" style="margin-top:0">كل تعديل على الموظفين والمكافآت والسلف: منو سوّاه (المدير أو المحاسب)، شنو كان وصار شنو.</p>
+        <p class="muted" style="margin-top:0">كل تعديل على الموظفين والمكافآت والسلف: من أجراه (المدير أو المحاسب)، والقيمة قبله وبعده.</p>
         <div class="table-wrap" style="max-height:420px;overflow:auto"><table id="changesTable"></table></div>
       </div>
       <div class="card">
         <h3 style="margin-top:0">الدوامات</h3>
-        <p class="muted">سوّي دوام لكل وقت عندك، وبعدين اختار لكل موظف دوامه من صفحة الموظفين.</p>
+        <p class="muted">أنشئ دواماً لكل توقيت لديك، ثم اختر لكل موظف دوامه من صفحة الموظفين.</p>
         <div class="table-wrap"><table id="shiftTable"></table></div>
         <div class="row" style="align-items:end;margin-top:10px">
           <div><label>اسم الدوام</label><input id="shName" placeholder="مثلاً 7:00 - 3:30"></div>
           <div><label>البداية</label><input type="time" id="shStart" value="08:00"></div>
           <div><label>النهاية</label><input type="time" id="shEnd" value="15:00"></div>
-          <div><label>يبدي الإضافي من</label><input type="time" id="shOT" value="16:00"></div>
+          <div><label>يبدأ الإضافي من</label><input type="time" id="shOT" value="16:00"></div>
         </div>
         <div class="row" style="margin-top:10px"><button id="shSave">إضافة دوام</button><button class="secondary hidden" id="shCancel">إلغاء التعديل</button></div>
         <div class="msg" id="shMsg"></div>
@@ -336,9 +340,9 @@
     <div><label>خط الطول (lng)</label><input id="stLng" dir="ltr" inputmode="decimal"></div>
     <div><label>نصف القطر (متر)</label><input id="stRadius" type="number" min="20" max="5000" value="150"></div>
   </div>
-  <div class="row" style="margin-top:8px"><button class="secondary" id="stHere">📍 أنا هسة بالموقع، خذ مكاني</button></div>
-  <p class="muted" style="margin:6px 0">أو افتح الموقع بخرائط Google، اضغط مطوّلاً على المكان، وانسخ الرقمين هنا. <span id="stMap"></span></p>
-  <label>الموظفين اللي يشتغلون بهذا الموقع</label>
+  <div class="row" style="margin-top:8px"><button class="secondary" id="stHere">📍 أنا في الموقع الآن، خذ موقعي</button></div>
+  <p class="muted" style="margin:6px 0">أو افتح خرائط Google، واضغط مطوّلاً على المكان، وانسخ الرقمين هنا. <span id="stMap"></span></p>
+  <label>الموظفون الذين يعملون في هذا الموقع</label>
   <div id="stEmps" style="display:flex;flex-wrap:wrap;gap:6px 14px;max-height:180px;overflow:auto"></div>
   <label style="margin-top:10px"><input type="checkbox" id="stActive" style="width:auto" checked> الموقع فعّال</label>
   <div class="row" style="margin-top:16px"><button id="stSave">حفظ</button><button class="secondary" id="stCancel">إلغاء</button></div>
@@ -361,14 +365,14 @@
     <div><label>الراتب الشهري (بعملة الشركة)</label><input type="number" min="0" id="fSalary"></div>
   </div>
   <div class="row">
-    <div><label>رصيد إجازات سابق (يوم) <span class="muted">إذا عنده أيام من قبل</span></label><input type="number" step="0.5" id="fLeaveOpen"></div>
+    <div><label>رصيد إجازات سابق (يوم) <span class="muted">إن كان لديه رصيد سابق</span></label><input type="number" step="0.5" id="fLeaveOpen"></div>
     <div><label>الرصيد الحالي</label><input id="fLeaveNow" disabled></div>
   </div>
   <label>الدوام</label><select id="fShift"></select>
   <div class="row" id="customShift">
     <div><label>بداية الدوام</label><input type="time" id="fStart"></div>
     <div><label>نهاية الدوام</label><input type="time" id="fEnd"></div>
-    <div><label>يبدي الإضافي من</label><input type="time" id="fOT"></div>
+    <div><label>يبدأ الإضافي من</label><input type="time" id="fOT"></div>
   </div>
   <div class="row" style="margin-top:16px">
     <button id="fSave">حفظ</button><button class="secondary" id="fCancel">إلغاء</button>
@@ -382,7 +386,7 @@ const api = makeApi('admin_token', logout);
 let employees = [], editId = null, settings = {}, shifts = [], editShift = null;
 const DAYS = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
 
-function logout() { store.del('admin_token'); $('app').classList.add('hidden'); $('loginBox').classList.remove('hidden'); $('logout').classList.add('hidden'); }
+function logout() { document.body.classList.add('logged-out'); store.del('admin_token'); $('app').classList.add('hidden'); $('loginBox').classList.remove('hidden'); $('logout').classList.add('hidden'); }
 $('logout').onclick = async (e) => { e.preventDefault(); try { await api('api/logout', { method: 'POST' }); } catch (x) {} logout(); };
 $('loginBtn').onclick = async () => {
   try { const d = await api('api/admin/login', { method: 'POST', body: JSON.stringify({ username: $('user').value, password: $('pass').value }) }); $('pass').value = '';
@@ -390,16 +394,20 @@ $('loginBtn').onclick = async () => {
 };
 $('pass').onkeydown = (e) => { if (e.key === 'Enter') $('loginBtn').click(); };
 
+const PAGE_SUB = { today: 'نظرة سريعة على حضور اليوم', requests: 'طلبات الإجازات والسلف المقدّمة من الموظفين', employees: 'حسابات الموظفين ورواتبهم ودواماتهم', map: 'آخر موقع سُجّل لكل موظف اليوم',
+  sites: 'مواقع العمل وزيارات الفنيين', leaves: 'الإجازات وأيام الغياب', payroll: 'رواتب الشهر وملخص القيد المحاسبي', report: 'تقارير الحضور لأي فترة', news: 'إعلانات تصل إلى جميع الموظفين',
+  settings: 'إعدادات الشركة والبصمة والرواتب', billing: 'باقتكم وتجديد الاشتراك' };
 const loaders = { requests: loadRequests, map: loadMap, news: loadNews, billing: loadBilling, sites: loadSites, today: loadToday, employees: loadEmployees, leaves: loadLeaves, payroll: loadPayroll, settings: loadSettings, report: () => {} };
 document.querySelectorAll('.tabs button').forEach((b) => b.onclick = () => {
   document.querySelectorAll('.tabs button').forEach((x) => x.classList.toggle('active', x === b));
   document.querySelectorAll('section').forEach((s) => s.classList.toggle('hidden', s.id !== 'tab-' + b.dataset.tab));
+  $('pageTitle').textContent = b.querySelector('span')?.textContent || b.textContent; $('pageSub').textContent = PAGE_SUB[b.dataset.tab] || '';
   loaders[b.dataset.tab]().catch((e) => alert(e.message));
 });
 
-const offTag = (off, at) => off ? ` <span class="badge b-offline" title="وصلت للسيرفر: ${esc(at)}">بصمة بدون نت · وصلت ${esc(at)}</span>` : '';
+const offTag = (off, at) => off ? ` <span class="badge b-offline" title="وصلت إلى الخادم: ${esc(at)}">بصمة دون إنترنت · وصلت ${esc(at)}</span>` : '';
 function attendanceRows(rows, withDate) {
-  return `<tr>${withDate ? '<th>التاريخ</th>' : ''}<th>الاسم</th><th>القسم</th><th>الحضور</th><th>الانصراف</th><th>الحالة</th><th>التأخير</th><th>ساعات العمل</th><th>أوفر تايم</th></tr>` +
+  return `<tr>${withDate ? '<th>التاريخ</th>' : ''}<th>الاسم</th><th>القسم</th><th>الحضور</th><th>الانصراف</th><th>الحالة</th><th>التأخير</th><th>ساعات العمل</th><th>العمل الإضافي</th></tr>` +
     rows.map((r) => `<tr>${withDate ? `<td>${r.work_date}</td>` : ''}<td>${esc(r.name)}</td><td>${esc(r.department)}</td>
       <td>${t5(r.check_in)}${mapLink(r.in_lat, r.in_lng)}${photoBtn(r, 'in')}${offTag(r.in_offline, r.in_synced_at)}</td><td>${t5(r.check_out)}${mapLink(r.out_lat, r.out_lng)}${photoBtn(r, 'out')}${offTag(r.out_offline, r.out_synced_at)}</td>
       <td>${badge(r.status)}</td><td>${r.late_minutes ? r.late_minutes + ' د' : '—'}</td><td>${hrs(r.worked_minutes)}</td>
@@ -412,7 +420,7 @@ async function loadToday() {
   const c = (...s) => d.rows.filter((r) => s.includes(r.status)).length;
   $('sTotal').textContent = d.rows.length; $('sPresent').textContent = c('حاضر', 'دوام بالعطلة'); $('sLate').textContent = c('متأخر');
   $('sNot').textContent = c('غائب', 'لم يسجّل بعد'); $('sLeave').textContent = c('إجازة مدفوعة', 'إجازة بدون راتب');
-  $('todayTable').innerHTML = d.rows.length ? attendanceRows(d.rows, false) : '<tr><td>ما كو موظفين بعد. ضيفهم من تبويب الموظفين.</td></tr>';
+  $('todayTable').innerHTML = d.rows.length ? attendanceRows(d.rows, false) : '<tr><td>لا يوجد موظفون بعد. أضفهم من صفحة الموظفين.</td></tr>';
   loadSummary().catch(() => {}); loadBadges();
 }
 
@@ -423,14 +431,14 @@ async function loadEmployees() {
     const v = sel.value;
     sel.innerHTML = (sel.dataset.all ? '<option value="">الكل</option>' : '') +
       employees.filter((e) => e.active).map((e) => `<option value="${e.id}">${esc(e.name)}</option>`).join('') +
-      (sel.dataset.allstaff ? '<option value="all">كل الموظفين (عطلة للكل)</option>' : '');
+      (sel.dataset.allstaff ? '<option value="all">جميع الموظفين (عطلة للجميع)</option>' : '');
     if (v) sel.value = v;
   });
   $('empTable').innerHTML = '<tr><th>الاسم</th><th>المستخدم</th><th>القسم</th><th>الراتب</th><th>الدوام</th><th>الإضافي من</th><th>رصيد الإجازات</th><th>الجهاز</th><th>الحالة</th><th></th></tr>' +
     employees.map((e) => `<tr><td>${esc(e.name)}</td><td dir="ltr">${esc(e.username)}</td><td>${esc(e.department)}</td><td>${money(e.salary)}</td>
       <td><bdi dir="ltr">${esc(e.shift_name)}</bdi></td><td>${e.overtime_after}</td>
       <td style="${e.leave_balance <= 0 ? 'color:var(--red)' : ''}">${e.leave_balance} يوم</td>
-      <td>${e.device_bound ? '📱 مربوط' + (role === 'admin' ? ' <button class="secondary small-btn" onclick="resetDevice(' + e.id + ')">فك الربط</button>' : '') : '<span class="muted">ينربط بأول دخول</span>'}</td>
+      <td>${e.device_bound ? '📱 مربوط' + (role === 'admin' ? ' <button class="secondary small-btn" onclick="resetDevice(' + e.id + ')">فك الربط</button>' : '') : '<span class="muted">يرتبط عند أول دخول</span>'}</td>
       <td>${e.active ? 'فعّال' : 'موقوف'}</td>
       <td><button class="secondary small-btn" onclick="editEmp(${e.id})">تعديل</button>
       <button class="secondary small-btn" onclick="toggleEmp(${e.id}, ${e.active ? 0 : 1})">${e.active ? 'إيقاف' : 'تفعيل'}</button></td></tr>`).join('');
@@ -440,7 +448,7 @@ function openDlg(e) {
   $('dlgTitle').textContent = e ? 'تعديل موظف' : 'إضافة موظف';
   $('fName').value = e?.name || ''; $('fUser').value = e?.username || ''; $('fUser').disabled = !!e;
   $('fDept').value = e?.department || ''; $('fJob').value = e?.job_title || ''; $('fPass').value = '';
-  $('pwHint').textContent = e ? '(اتركها فارغة إذا ما تريد تغيّرها)' : '';
+  $('pwHint').textContent = e ? '(اتركها فارغة إن لم ترد تغييرها)' : '';
   $('fSalary').value = e?.salary ?? ''; $('fLeaveOpen').value = e?.leave_opening ?? 0; $('fLeaveNow').value = e ? e.leave_balance + ' يوم' : '—'; $('fStart').value = e?.shift_start || '08:00'; $('fEnd').value = e?.shift_end || '15:00';
   $('fOT').value = e?.overtime_after || '16:00';
   $('fShift').innerHTML = shifts.map((x) => `<option value="${x.id}">${esc(x.name)} (${x.start} - ${x.end})</option>`).join('') + '<option value="">وقت مخصص لهذا الموظف</option>';
@@ -464,7 +472,7 @@ $('fSave').onclick = async () => {
 };
 window.resetDevice = async (id) => {
   const e = employees.find((x) => x.id === id);
-  if (!confirm(`تفك ربط تلفون ${e.name}؟ أول تلفون يسجل منه بعدين راح ينربط بحسابه.`)) return;
+  if (!confirm(`فكّ ربط هاتف ${e.name}؟ سيرتبط بحسابه أول هاتف يسجّل الدخول منه بعد ذلك.`)) return;
   await api('api/admin/employees/' + id, { method: 'PUT', body: JSON.stringify({ reset_device: true }) }); loadEmployees();
 };
 window.toggleEmp = async (id, active) => { await api('api/admin/employees/' + id, { method: 'PUT', body: JSON.stringify({ active }) }); loadEmployees(); };
@@ -478,10 +486,10 @@ async function loadLeaves() {
     `<tr><td>${esc(rows[0].name)}${balTag(id)}${rows.length > 1 ? `<br><button class="secondary small-btn" style="margin-top:6px" onclick="paidLeave(${id}, '${rows.map((r) => r.work_date).join(',')}')">كلها إجازة مدفوعة (${rows.length})</button>` : ''}</td>
      <td>${rows.map((r) => `<span style="display:inline-flex;gap:6px;align-items:center;margin:3px 0 3px 12px">${r.work_date.slice(5)} ${DAYS[new Date(r.work_date + 'T00:00:00Z').getUTCDay()]}
        <button class="small-btn" onclick="paidLeave(${id}, '${r.work_date}')">إجازة مدفوعة</button></span>`).join('')}</td></tr>`).join('')
-    : '<tr><td>ما كو غياب بهذا الشهر 👍</td></tr>';
+    : '<tr><td>لا يوجد غياب في هذا الشهر 👍</td></tr>';
   $('leaveTable').innerHTML = list.length ? '<tr><th>التاريخ</th><th>الموظف</th><th>النوع</th><th>ملاحظة</th><th></th></tr>' + list.map((l) =>
     `<tr><td>${l.leave_date}</td><td>${esc(l.name)}</td><td>${l.counts === 0 ? '<span class="badge">عطلة رسمية</span>' : badge(l.paid ? 'إجازة مدفوعة' : 'إجازة بدون راتب')}</td><td>${esc(l.note)}</td>
-     <td><button class="secondary small-btn" onclick="delLeave(${l.id})">تراجع</button></td></tr>`).join('') : '<tr><td>ما كو إجازات بهذا الشهر</td></tr>';
+     <td><button class="secondary small-btn" onclick="delLeave(${l.id})">تراجع</button></td></tr>`).join('') : '<tr><td>لا توجد إجازات في هذا الشهر</td></tr>';
 }
 async function loadAbsent(month) {
   const today = new Date().toLocaleDateString('en-CA', { timeZone: APP_TZ });
@@ -501,7 +509,7 @@ const balOf = (id) => (employees.find((e) => e.id === Number(id)) || {}).leave_b
 const balTag = (id) => { const b = balOf(id); return `<br><span class="muted" style="${b <= 0 ? 'color:var(--red)' : ''}">رصيد الإجازات: ${b} يوم</span>`; };
 window.paidLeave = async (id, dates) => {
   const n = dates.split(',').length, b = balOf(id);
-  if (n > b && !confirm(`رصيد هذا الموظف ${b} يوم بس، وراح يصير ${b - n}. تريد تسجلها إجازة مدفوعة بكل الأحوال؟`)) return;
+  if (n > b && !confirm(`رصيد هذا الموظف ${b} يوم فقط، وسيصبح ${b - n}. هل تريد تسجيلها إجازة مدفوعة على أي حال؟`)) return;
   try {
     for (const d of dates.split(',')) await api('api/admin/leaves', { method: 'POST', body: JSON.stringify({ employee_id: id, from: d, to: d, paid: 1, note: '' }) });
     await loadEmployees(); loadLeaves();
@@ -512,14 +520,14 @@ $('lFrom').onchange = () => { if (!$('lTo').value || $('lTo').value < $('lFrom')
 $('lAdd').onclick = async () => {
   if ($('lEmp').value !== 'all') {
     const n = $('lFrom').value && $('lTo').value ? Math.round((new Date($('lTo').value) - new Date($('lFrom').value)) / 864e5) + 1 : 1, b = balOf($('lEmp').value);
-    if (n > b && !confirm(`رصيد هذا الموظف ${b} يوم بس، وراح يصير ${b - n}. تريد تكمل؟`)) return;
+    if (n > b && !confirm(`رصيد هذا الموظف ${b} يوم فقط، وسيصبح ${b - n}. هل تريد المتابعة؟`)) return;
   }
   try {
     const d = await api('api/admin/leaves', { method: 'POST', body: JSON.stringify({ employee_id: $('lEmp').value, from: $('lFrom').value, to: $('lTo').value, paid: $('lPaid').value, note: $('lNote').value }) });
-    msg('lMsg', `تم تسجيل ${d.count} يوم ${d.balance === null ? `عطلة رسمية لـ ${d.employees} موظف (ما تنخصم من الرصيد)` : `إجازة. الرصيد الباقي: ${d.balance} يوم`}`, true); await loadEmployees(); $('lMonth').value = $('lFrom').value.slice(0, 7); loadLeaves();
+    msg('lMsg', `تم تسجيل ${d.count} يوم ${d.balance === null ? `عطلة رسمية لـ ${d.employees} موظف (لا تُخصم من الرصيد)` : `إجازة. الرصيد الباقي: ${d.balance} يوم`}`, true); await loadEmployees(); $('lMonth').value = $('lFrom').value.slice(0, 7); loadLeaves();
   } catch (e) { msg('lMsg', e.message, false); }
 };
-window.delLeave = async (id) => { if (!confirm('تلغي هذي الإجازة؟ اليوم يرجع غياب إذا ما بيه بصمة، ويرجع اليوم لرصيده.')) return; await api('api/admin/leaves/' + id, { method: 'DELETE' }); await loadEmployees(); loadLeaves(); };
+window.delLeave = async (id) => { if (!confirm('إلغاء هذه الإجازة؟ سيعود اليوم غياباً إن لم تكن فيه بصمة، ويعود إلى رصيد الموظف.')) return; await api('api/admin/leaves/' + id, { method: 'DELETE' }); await loadEmployees(); loadLeaves(); };
 
 // ----- الرواتب -----
 async function loadPayroll() {
@@ -543,9 +551,9 @@ async function loadPayroll() {
     try { await api('api/admin/adjustments', { method: 'PUT', body: JSON.stringify({ employee_id: id, month: $('pMonth').value, bonus: val('bonus'), advance: val('advance') }) }); loadPayroll(); }
     catch (e) { alert(e.message); }
   });
-  if (!canAdjust) document.querySelectorAll('.adj').forEach((i) => { i.disabled = true; i.title = 'يكتبها المدير بس'; });
+  if (!canAdjust) document.querySelectorAll('.adj').forEach((i) => { i.disabled = true; i.title = 'يدخلها المدير فقط'; });
   const s0 = rows[0]?.summary;
-  if (s0) $('payRule').textContent = `اليومية = الراتب ÷ ${s0.month_days}. راتب الحضور = (أيام الحضور + الإجازة المدفوعة) × اليومية. التأخير: سماحية ${s0.late_allowance} دقيقة بالشهر، والزايد بسعر ${money(s0.late_hour_rate)} للساعة. الإضافي بسعر ${money(s0.overtime_hour_rate)} للساعة. المكافآت والسلف تكتبها بالجدول وتنحفظ وحدها.`;
+  if (s0) $('payRule').textContent = `اليومية = الراتب ÷ ${s0.month_days}. راتب الحضور = (أيام الحضور + الإجازة المدفوعة) × اليومية. التأخير: سماحية ${s0.late_allowance} دقيقة في الشهر، والزائد بسعر ${money(s0.late_hour_rate)} للساعة. الإضافي بسعر ${money(s0.overtime_hour_rate)} للساعة. تُدخَل المكافآت والسلف في الجدول وتُحفظ تلقائياً.`;
   const line = (l, v, b) => `<div class="kv"><span>${l}</span><b ${b ? 'class="net"' : ''}>${money(v)}</b></div>`;
   $('ledger').innerHTML = line('راتب أيام الحضور', totals.attendance_pay) + line('(-) خصم التأخير', totals.late_deduction) + line('(+) مبلغ الإضافي', totals.overtime_pay) +
     line('(+) المكافآت', totals.bonus) + line('إجمالي الرواتب المستحقة', totals.gross_salary) + line('(-) السلف المستقطعة', totals.advance) + line('صافي الرواتب المدفوعة', totals.net_salary, true);
@@ -565,7 +573,7 @@ $('rRun').onclick = async () => {
     const rows = await api('api/admin/report?' + rangeQuery());
     const c = (s) => rows.filter((r) => r.status === s).length;
     const sum = (k) => rows.reduce((a, r) => a + (r[k] || 0), 0);
-    $('rSummary').textContent = `حضور: ${c('حاضر') + c('متأخر') + c('دوام بالعطلة')} · تأخير: ${c('متأخر')} · غياب: ${c('غائب')} · إجازة: ${c('إجازة مدفوعة') + c('إجازة بدون راتب')} · ساعات العمل: ${hrs(sum('worked_minutes'))} · أوفر تايم: ${hrs(sum('overtime_minutes'))}`;
+    $('rSummary').textContent = `حضور: ${c('حاضر') + c('متأخر') + c('دوام بالعطلة')} · تأخير: ${c('متأخر')} · غياب: ${c('غائب')} · إجازة: ${c('إجازة مدفوعة') + c('إجازة بدون راتب')} · ساعات العمل: ${hrs(sum('worked_minutes'))} · العمل الإضافي: ${hrs(sum('overtime_minutes'))}`;
     $('reportTable').innerHTML = attendanceRows(rows, true);
   } catch (e) { $('rSummary').textContent = e.message; }
 };
@@ -587,7 +595,7 @@ async function loadSites() {
   $('siteTable').innerHTML = sites.length ? '<tr><th>الموقع</th><th>المكان</th><th>نصف القطر</th><th>الموظفين</th><th>الحالة</th><th></th></tr>' + sites.map((x) => `<tr>
     <td><b>${esc(x.name)}</b></td><td>${mapLink(x.lat, x.lng)} <span class="muted" dir="ltr">${x.lat.toFixed(4)}, ${x.lng.toFixed(4)}</span></td><td>${x.radius} م</td>
     <td>${x.employees}</td><td>${x.active ? 'فعّال' : 'موقوف'}</td><td>${adm ? `<button class="secondary small-btn" onclick="openSite(${x.id})">تعديل</button>` : ''}</td></tr>`).join('')
-    : '<tr><td class="muted">ما كو مواقع بعد. ضيف أول موقع، واختار الفنيين اللي يشتغلون بيه.</td></tr>';
+    : '<tr><td class="muted">لا توجد مواقع بعد. أضف أول موقع واختر الفنيين العاملين فيه.</td></tr>';
   $('vSite').innerHTML = '<option value="">الكل</option>' + sites.map((x) => `<option value="${x.id}">${esc(x.name)}</option>`).join('');
   if (!$('vFrom').value) { const t = new Date().toLocaleDateString('en-CA', { timeZone: APP_TZ }); $('vTo').value = t; $('vFrom').value = t.slice(0, 8) + '01'; }
   await runVisits();
@@ -596,16 +604,16 @@ function visitQuery() { return `from=${$('vFrom').value}&to=${$('vTo').value}&em
 async function runVisits() {
   try {
     const d = await api('api/admin/visits?' + visitQuery());
-    $('liveSites').innerHTML = d.now.length ? d.now.map((v) => `<div style="padding:6px 0"><b>${esc(v.employee_name)}</b> بموقع <b>${esc(v.site_name)}</b> من الساعة ${t5(v.arrived_at)}${v.work_date === new Date().toLocaleDateString('en-CA', { timeZone: APP_TZ }) ? ` <span class="muted">(${since(v.work_date, v.arrived_at)})</span>` : ` <span class="muted">${v.work_date}</span>`}</div>`).join('')
-      : 'ماكو أحد داخل موقع هسة.';
-    $('vSummary').textContent = `${d.rows.length} زيارة · مجموع الوقت بالمواقع: ${hrs(d.total_minutes)}`;
-    const off = (b) => b ? ' <span class="badge b-offline">بدون نت</span>' : '';
-    $('visitTable').innerHTML = d.rows.length ? '<tr><th>التاريخ</th><th>الموظف</th><th>الموقع</th><th>وصل</th><th>طلع</th><th>المدة</th><th>التقرير</th></tr>' + d.rows.map((v) => `<tr>
+    $('liveSites').innerHTML = d.now.length ? d.now.map((v) => `<div style="padding:6px 0"><b>${esc(v.employee_name)}</b> في موقع <b>${esc(v.site_name)}</b> من الساعة ${t5(v.arrived_at)}${v.work_date === new Date().toLocaleDateString('en-CA', { timeZone: APP_TZ }) ? ` <span class="muted">(${since(v.work_date, v.arrived_at)})</span>` : ` <span class="muted">${v.work_date}</span>`}</div>`).join('')
+      : 'لا يوجد أحد داخل أي موقع الآن.';
+    $('vSummary').textContent = `${d.rows.length} زيارة · مجموع الوقت في المواقع: ${hrs(d.total_minutes)}`;
+    const off = (b) => b ? ' <span class="badge b-offline">دون إنترنت</span>' : '';
+    $('visitTable').innerHTML = d.rows.length ? '<tr><th>التاريخ</th><th>الموظف</th><th>الموقع</th><th>وصل</th><th>غادر</th><th>المدة</th><th>التقرير</th></tr>' + d.rows.map((v) => `<tr>
       <td>${v.work_date}</td><td>${esc(v.employee_name)}</td><td>${esc(v.site_name)}</td>
       <td>${t5(v.arrived_at)}${mapLink(v.arr_lat, v.arr_lng)}${off(v.arr_offline)}</td>
-      <td>${v.left_at ? t5(v.left_at) + mapLink(v.left_lat, v.left_lng) + off(v.left_offline) + (v.left_distance > 300 ? ` <span class="badge b-غائب" title="سجّل الخروج وهو بعيد عن الموقع">بعيد ${Math.round(v.left_distance)} م</span>` : '') : '<span class="badge b-حاضر">بعده بالموقع</span>'}</td>
+      <td>${v.left_at ? t5(v.left_at) + mapLink(v.left_lat, v.left_lng) + off(v.left_offline) + (v.left_distance > 300 ? ` <span class="badge b-غائب" title="سجّل الخروج وهو بعيد عن الموقع">بعيد ${Math.round(v.left_distance)} م</span>` : '') : '<span class="badge b-حاضر">ما زال في الموقع</span>'}</td>
       <td>${v.minutes == null ? '—' : hrs(v.minutes)}</td><td style="min-width:220px;white-space:pre-wrap">${esc(v.report || '')}</td></tr>`).join('')
-      : '<tr><td class="muted">ما كو زيارات بهذي الفترة.</td></tr>';
+      : '<tr><td class="muted">لا توجد زيارات في هذه الفترة.</td></tr>';
   } catch (e) { $('vSummary').textContent = e.message; }
 }
 $('vRun').onclick = runVisits;
@@ -614,23 +622,23 @@ $('vCsv').onclick = async () => {
   if (!r.ok) return alert('حدد فترة صحيحة');
   const a = document.createElement('a'); a.href = URL.createObjectURL(await r.blob()); a.download = `visits_${$('vFrom').value}_${$('vTo').value}.csv`; a.click();
 };
-const stMap = () => { const la = $('stLat').value, ln = $('stLng').value; $('stMap').innerHTML = la && ln ? `<a class="loc" target="_blank" href="https://maps.google.com/?q=${encodeURIComponent(la)},${encodeURIComponent(ln)}">شوف المكان على الخريطة 📍</a>` : ''; };
+const stMap = () => { const la = $('stLat').value, ln = $('stLng').value; $('stMap').innerHTML = la && ln ? `<a class="loc" target="_blank" href="https://maps.google.com/?q=${encodeURIComponent(la)},${encodeURIComponent(ln)}">عرض المكان على الخريطة 📍</a>` : ''; };
 window.openSite = async (id) => {
   const x = sites.find((s) => s.id === id) || null; editSite = x ? x.id : null;
   $('siteDlgTitle').textContent = x ? 'تعديل موقع' : 'إضافة موقع';
   $('stName').value = x?.name || ''; $('stLat').value = x?.lat ?? ''; $('stLng').value = x?.lng ?? ''; $('stRadius').value = x?.radius ?? 150; $('stActive').checked = x ? !!x.active : true;
   const chosen = x ? await api(`api/admin/sites/${x.id}/employees`) : [];
-  $('stEmps').innerHTML = employees.filter((e) => e.active).map((e) => `<label style="flex:0 0 auto;margin:0;color:var(--text)"><input type="checkbox" class="stEmp" value="${e.id}" style="width:auto" ${chosen.includes(e.id) ? 'checked' : ''}> ${esc(e.name)}</label>`).join('') || '<span class="muted">ضيف موظفين أول</span>';
+  $('stEmps').innerHTML = employees.filter((e) => e.active).map((e) => `<label style="flex:0 0 auto;margin:0;color:var(--text)"><input type="checkbox" class="stEmp" value="${e.id}" style="width:auto" ${chosen.includes(e.id) ? 'checked' : ''}> ${esc(e.name)}</label>`).join('') || '<span class="muted">أضف موظفين أولاً</span>';
   stMap(); $('stMsg').className = 'msg'; $('siteDlg').showModal();
 };
 $('addSiteBtn').onclick = () => openSite(null);
 $('stCancel').onclick = () => $('siteDlg').close();
 $('stLat').oninput = $('stLng').oninput = stMap;
 $('stHere').onclick = () => {
-  if (!navigator.geolocation) return msg('stMsg', 'الجهاز ما يدعم تحديد الموقع', false);
+  if (!navigator.geolocation) return msg('stMsg', 'الجهاز لا يدعم تحديد الموقع', false);
   $('stHere').disabled = true;
   navigator.geolocation.getCurrentPosition((p) => { $('stLat').value = p.coords.latitude.toFixed(6); $('stLng').value = p.coords.longitude.toFixed(6); stMap(); $('stHere').disabled = false; msg('stMsg', `تم، الدقة تقريباً ${Math.round(p.coords.accuracy)} متر`, true); },
-    () => { $('stHere').disabled = false; msg('stMsg', 'ما كدرنا ناخذ مكانك. اسمح بالوصول للموقع.', false); }, { enableHighAccuracy: true, timeout: 15000 });
+    () => { $('stHere').disabled = false; msg('stMsg', 'تعذّر تحديد مكانك. اسمح بالوصول إلى الموقع.', false); }, { enableHighAccuracy: true, timeout: 15000 });
 };
 $('stSave').onclick = async () => {
   const body = { name: $('stName').value, lat: Number($('stLat').value), lng: Number($('stLng').value), radius: Number($('stRadius').value), active: $('stActive').checked,
@@ -646,7 +654,7 @@ $('stSave').onclick = async () => {
 $('weekendBox').innerHTML = DAYS.map((d, i) => `<label style="flex:0 0 auto;min-width:0;margin:4px 0;color:var(--text)"><input type="checkbox" value="${i}" class="wd" style="width:auto"> ${d}</label>`).join('');
 function showLoc() {
   const la = $('sLat').value, ln = $('sLng').value;
-  $('locView').innerHTML = la && ln ? `المكان الحالي: <a class="loc" target="_blank" href="https://maps.google.com/?q=${la},${ln}">افتح على الخريطة 📍</a>` : 'ما محدد مكان، يعني البصمة مسموحة من أي مكان.';
+  $('locView').innerHTML = la && ln ? `المكان الحالي: <a class="loc" target="_blank" href="https://maps.google.com/?q=${la},${ln}">افتح على الخريطة 📍</a>` : 'لم يُحدَّد مكان، لذا البصمة مسموحة من أي مكان.';
 }
 async function loadSettings() {
   settings = await api('api/admin/settings');
@@ -655,12 +663,12 @@ async function loadSettings() {
   logoData = undefined; $('sLogo').value = ''; $('logoPreview').src = settings.has_logo ? 'logo?' + Date.now() : ''; $('logoPreview').classList.toggle('hidden', !settings.has_logo); $('sLogoDel').classList.toggle('hidden', !settings.has_logo); $('sAllowance').value = settings.late_allowance; $('sLateRate').value = settings.late_hour_rate; $('sOTRate').value = settings.overtime_hour_rate; $('sMonthDays').value = settings.month_days; $('sWebhook').value = settings.webhook_url || ''; $('sLeaveMonthly').value = settings.leave_monthly; $('sLeaveStart').value = settings.leave_start_month; $('sDeviceLock').checked = settings.device_lock === '1'; $('sSelfie').checked = settings.require_selfie === '1'; $('sSumTime').value = settings.summary_time || ''; $('sSumPhone').value = settings.summary_phone || '';
   api('api/admin/changes').then((list) => {
     const fmt = (at) => new Date(at.replace(' ', 'T') + 'Z').toLocaleString('en-GB', { timeZone: APP_TZ, dateStyle: 'short', timeStyle: 'short' });
-    $('changesTable').innerHTML = list.length ? '<tr><th>الوقت</th><th>منو</th><th>الموظف</th><th>التغيير</th><th>كان</th><th>صار</th></tr>' + list.map((c) =>
+    $('changesTable').innerHTML = list.length ? '<tr><th>الوقت</th><th>المنفّذ</th><th>الموظف</th><th>التغيير</th><th>القيمة السابقة</th><th>القيمة الجديدة</th></tr>' + list.map((c) =>
       `<tr><td dir="ltr">${fmt(c.at)}</td><td>${c.role === 'accountant' ? '<b>المحاسب</b>' : 'المدير'}</td><td>${esc(c.employee_name)}</td><td>${esc(c.what)}</td><td>${esc(c.old_value ?? '')}</td><td>${esc(c.new_value ?? '')}</td></tr>`).join('')
-      : '<tr><td>ماكو تغييرات بعد</td></tr>';
+      : '<tr><td>لا توجد تغييرات بعد</td></tr>';
   }).catch(() => {});
   $('sAccUser').value = settings.accountant_user || ''; $('sAccPass').value = ''; $('sAccAdjust').checked = settings.accountant_adjust === '1';
-  $('sAccHint').textContent = settings.accountant_has_password ? '(اتركه فارغ إذا ما تريد تغيّره)' : '';
+  $('sAccHint').textContent = settings.accountant_has_password ? '(اتركه فارغاً إن لم ترد تغييره)' : '';
   $('sRB').value = settings.remind_before; $('sRL').value = settings.remind_late; $('sRO').value = settings.remind_out_after;
   const wd = settings.weekend_days.split(',');
   document.querySelectorAll('.wd').forEach((c) => c.checked = wd.includes(c.value));
@@ -670,35 +678,35 @@ $('sLat').oninput = $('sLng').oninput = showLoc;
 let logoData; // undefined = بدون تغيير، '' = حذف
 $('sLogo').onchange = () => {
   const f = $('sLogo').files[0]; if (!f) return;
-  if (f.size > 300 * 1024) { $('sLogo').value = ''; return msg('sMsg', 'الشعار كبير، خليه أقل من 300 كيلوبايت', false); }
+  if (f.size > 300 * 1024) { $('sLogo').value = ''; return msg('sMsg', 'حجم الشعار كبير، يجب أن يكون أقل من 300 كيلوبايت', false); }
   const r = new FileReader();
-  r.onload = () => { logoData = r.result; $('logoPreview').src = logoData; $('logoPreview').classList.remove('hidden'); msg('sMsg', 'اضغط «حفظ الإعدادات» حتى ينحفظ الشعار', true); };
+  r.onload = () => { logoData = r.result; $('logoPreview').src = logoData; $('logoPreview').classList.remove('hidden'); msg('sMsg', 'اضغط «حفظ الإعدادات» لحفظ الشعار', true); };
   r.readAsDataURL(f);
 };
-$('sLogoDel').onclick = () => { logoData = ''; $('logoPreview').classList.add('hidden'); msg('sMsg', 'اضغط «حفظ الإعدادات» حتى ينحذف الشعار', true); };
+$('sLogoDel').onclick = () => { logoData = ''; $('logoPreview').classList.add('hidden'); msg('sMsg', 'اضغط «حفظ الإعدادات» لحذف الشعار', true); };
 $('apBtn').onclick = async () => {
   try { await api('api/admin/password', { method: 'POST', body: JSON.stringify({ old_password: $('apOld').value, new_password: $('apNew').value }) });
-    msg('apMsg', 'تم تغيير الباسورد', true); $('apOld').value = $('apNew').value = ''; }
+    msg('apMsg', 'تم تغيير كلمة المرور', true); $('apOld').value = $('apNew').value = ''; }
   catch (e) { msg('apMsg', e.message, false); }
 };
 $('useMyLoc').onclick = async () => {
-  msg('sMsg', 'جاري تحديد الموقع...', true);
+  msg('sMsg', 'جارٍ تحديد الموقع...', true);
   const l = await getLocation();
-  if (l.lat == null) return msg('sMsg', 'تعذر تحديد الموقع. اسمح للمتصفح بالوصول للموقع.', false);
+  if (l.lat == null) return msg('sMsg', 'تعذّر تحديد الموقع. اسمح للمتصفح بالوصول إلى الموقع.', false);
   $('sLat').value = l.lat.toFixed(6); $('sLng').value = l.lng.toFixed(6); showLoc();
   msg('sMsg', `تم أخذ الموقع (الدقة تقريباً ${Math.round(l.accuracy)} متر). اضغط حفظ.`, true);
 };
 $('sWebhookTest').onclick = async () => {
-  msg('whMsg', 'جاري الإرسال...', true);
-  try { await api('api/admin/webhook-test', { method: 'POST', body: JSON.stringify({ url: $('sWebhook').value }) }); msg('whMsg', 'وصلت ✅ لا تنسى تضغط «حفظ الإعدادات».', true); }
+  msg('whMsg', 'جارٍ الإرسال...', true);
+  try { await api('api/admin/webhook-test', { method: 'POST', body: JSON.stringify({ url: $('sWebhook').value }) }); msg('whMsg', 'تم الوصول ✅ لا تنسَ الضغط على «حفظ الإعدادات».', true); }
   catch (e) { msg('whMsg', e.message, false); }
 };
 $('rsBtn').onclick = async () => {
-  if ($('rsConfirm').value.trim() !== 'تصفير') return msg('rsMsg', 'اكتب كلمة «تصفير» بالمربع', false);
-  if (!confirm('أكيد تريد تمسح كل البصمات والإجازات والسلف والمكافآت؟')) return;
+  if ($('rsConfirm').value.trim() !== 'تصفير') return msg('rsMsg', 'اكتب كلمة «تصفير» في المربع', false);
+  if (!confirm('هل أنت متأكد من حذف جميع البصمات والإجازات والسلف والمكافآت؟')) return;
   try {
     const d = await api('api/admin/reset', { method: 'POST', body: JSON.stringify({ confirm: $('rsConfirm').value, unbind_devices: $('rsUnbind').checked }) });
-    msg('rsMsg', `تم التصفير: انمسحت ${d.attendance} بصمة و ${d.leaves} إجازة و ${d.adjustments} سلفة/مكافأة.${d.backup ? ' النسخة الاحتياطية: ' + d.backup : ''}`, true);
+    msg('rsMsg', `تم التصفير: حُذفت ${d.attendance} بصمة و ${d.leaves} إجازة و ${d.adjustments} سلفة/مكافأة.${d.backup ? ' النسخة الاحتياطية: ' + d.backup : ''}`, true);
     $('rsConfirm').value = ''; $('rsUnbind').checked = false; loadSettings(); loadEmployees().catch(() => {});
   } catch (e) { msg('rsMsg', e.message, false); }
 };
@@ -745,7 +753,7 @@ const photoBtn = (r, a) => (r['photo_' + a] ? ` <button class="photo-btn" title=
 window.showPhoto = async (id, date, action, btn) => {
   const name = btn?.closest('tr')?.children[0]?.textContent || '';
   const r = await fetch(BASE + `api/admin/photo?employee_id=${id}&date=${date}&action=${action}`, { headers: { Authorization: 'Bearer ' + store.get('admin_token') } });
-  if (!r.ok) return alert('ماكو صورة');
+  if (!r.ok) return alert('لا توجد صورة');
   $('photoImg').src = URL.createObjectURL(await r.blob());
   $('photoTitle').textContent = `${name} · ${action === 'in' ? 'حضور' : 'انصراف'} ${date}`;
   $('photoDlg').showModal();
@@ -757,7 +765,7 @@ async function loadSummary() {
   $('sumText').textContent = d.text;
   const wa = (d.phone || '').replace(/[^0-9]/g, '').replace(/^0/, '964');
   $('sumWa').href = `https://wa.me/${wa}?text=${encodeURIComponent(d.text)}`;
-  $('sumNote').textContent = d.time ? `يتجهز كل يوم الساعة ${d.time}${d.phone ? ' لرقم ' + d.phone : ''}.` : 'حدد وقت ورقم الواتساب من الإعدادات حتى يتجهز كل يوم.';
+  $('sumNote').textContent = d.time ? `يُعدّ كل يوم الساعة ${d.time}${d.phone ? ' لرقم ' + d.phone : ''}.` : 'حدّد الوقت ورقم واتساب من الإعدادات ليُعدّ الملخص يومياً.';
 }
 $('sumCopy').onclick = async () => { try { await navigator.clipboard.writeText($('sumText').textContent); $('sumCopy').textContent = 'تم النسخ ✅'; setTimeout(() => ($('sumCopy').textContent = 'نسخ'), 1500); } catch (e) { prompt('انسخ:', $('sumText').textContent); } };
 
@@ -771,11 +779,11 @@ async function loadRequests() {
   const rows = await api('api/admin/requests' + ($('rqFilter').value ? '?status=' + $('rqFilter').value : ''));
   $('rqList').innerHTML = rows.length ? rows.map((r) => `<div class="req-card"><span class="ic">${r.kind === 'leave' ? '🌴' : '💵'}</span>
     <div class="grow"><b>${esc(r.name)}</b> <span class="muted">${esc(r.department || '')}</span>
-      <div>${r.kind === 'leave' ? `إجازة <b>${r.days}</b> ${r.days === 1 ? 'يوم' : 'أيام'}: ${r.from_date}${r.to_date !== r.from_date ? ' لحد ' + r.to_date : ''}` : `سلفة <b>${money(r.amount)}</b>`}</div>
+      <div>${r.kind === 'leave' ? `إجازة <b>${r.days}</b> ${r.days === 1 ? 'يوم' : 'أيام'}: ${r.from_date}${r.to_date !== r.from_date ? ' حتى ' + r.to_date : ''}` : `سلفة <b>${money(r.amount)}</b>`}</div>
       ${r.note ? `<div class="muted">«${esc(r.note)}»</div>` : ''}${r.reply ? `<div class="muted">ردّك: ${esc(r.reply)}</div>` : ''}
       <div class="muted" style="font-size:12px">${new Date(r.created_at.replace(' ', 'T') + 'Z').toLocaleString('ar-IQ', { timeZone: APP_TZ, day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })}</div></div>
     <div class="acts">${r.status === 'pending' ? `<input id="rp${r.id}" placeholder="رد (اختياري)"><button onclick="decide(${r.id}, 'approve')">موافقة ✓</button><button class="secondary" style="color:var(--red)" onclick="decide(${r.id}, 'reject')">رفض</button>`
-      : `<span class="st ${r.status}">${RQ_ST[r.status]}</span>`}</div></div>`).join('') : '<p class="muted">ماكو طلبات هنا.</p>';
+      : `<span class="st ${r.status}">${RQ_ST[r.status]}</span>`}</div></div>`).join('') : '<p class="muted">لا توجد طلبات هنا.</p>';
   loadBadges();
 }
 $('rqFilter').onchange = () => loadRequests().catch((e) => alert(e.message));
@@ -788,7 +796,7 @@ window.decide = async (id, decision) => {
 let leafletMap = null, mapLayer = null, leafletLoading = null;
 function loadLeaflet() {
   if (window.L) return Promise.resolve();
-  return leafletLoading ||= new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js'; s.onload = ok; s.onerror = () => no(new Error('ما انفتحت الخريطة، تأكد من النت')); document.head.appendChild(s); });
+  return leafletLoading ||= new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js'; s.onload = ok; s.onerror = () => no(new Error('تعذّر فتح الخريطة، تحقّق من الاتصال بالإنترنت')); document.head.appendChild(s); });
 }
 async function loadMap() {
   const [d] = await Promise.all([api('api/admin/map'), loadLeaflet()]);
@@ -812,7 +820,7 @@ async function loadMap() {
     pts.push([e.last.lat, e.last.lng]);
   }
   if (pts.length) leafletMap.fitBounds(pts, { padding: [40, 40], maxZoom: 15 });
-  const stTxt = (e) => (!e.last ? (e.state === 'absent' ? 'ما بصم اليوم' : 'بصم بدون موقع') : `${e.last.what} · ${t5(e.last.time)}`);
+  const stTxt = (e) => (!e.last ? (e.state === 'absent' ? 'لم يسجّل اليوم' : 'سجّل دون تحديد الموقع') : `${e.last.what} · ${t5(e.last.time)}`);
   $('mapList').innerHTML = d.employees.map((e) => `<button data-id="${e.id}" ${e.last ? '' : 'disabled'}><span class="mdot" style="background:${!e.last ? '#d0d5df' : e.state === 'out' ? '#6a7389' : /^وصل/.test(e.last.what) ? '#3b7bf6' : '#16a36a'}"></span><b>${esc(e.name)}</b><div class="muted" style="font-size:13px">${esc(stTxt(e))}</div></button>`).join('');
   $('mapList').querySelectorAll('button[data-id]').forEach((b) => (b.onclick = () => { const m = markers[b.dataset.id]; if (m) { leafletMap.setView(m.getLatLng(), 16); m.openPopup(); window.scrollTo({ top: 0, behavior: 'smooth' }); } }));
 }
@@ -822,12 +830,12 @@ $('mapRefresh').onclick = () => loadMap().catch((e) => alert(e.message));
 async function loadNews() {
   const rows = await api('api/admin/announcements');
   $('anTable').innerHTML = rows.length ? '<tr><th>التاريخ</th><th>العنوان</th><th>التفاصيل</th><th></th></tr>' + rows.map((a) => `<tr><td>${esc(a.created_at.slice(0, 16))}</td><td><b>${esc(a.title)}</b></td><td style="white-space:pre-wrap">${esc(a.body)}</td>
-    <td><button class="secondary small-btn" onclick="delNews(${a.id})">حذف</button></td></tr>`).join('') : '<tr><td class="muted">ماكو تعاميم بعد.</td></tr>';
+    <td><button class="secondary small-btn" onclick="delNews(${a.id})">حذف</button></td></tr>`).join('') : '<tr><td class="muted">لا توجد تعاميم بعد.</td></tr>';
 }
 $('anSend').onclick = async () => {
   $('anSend').disabled = true;
   try { const d = await api('api/admin/announcements', { method: 'POST', body: JSON.stringify({ title: $('anTitle').value, body: $('anBody').value }) });
-    msg('anMsg', `انرسل ✅${d.notified ? ` ووصل إشعار لـ ${d.notified} موظف` : ''}`, true); $('anTitle').value = $('anBody').value = ''; loadNews(); }
+    msg('anMsg', `تم الإرسال ✅${d.notified ? ` ووصل إشعار لـ ${d.notified} موظف` : ''}`, true); $('anTitle').value = $('anBody').value = ''; loadNews(); }
   catch (e) { msg('anMsg', e.message, false); }
   $('anSend').disabled = false;
 };
@@ -839,15 +847,15 @@ const PAY_ST = { pending: 'ننتظر التأكيد', approved: 'تم التف�
 async function loadBilling() {
   const b = await api('api/billing');
   const stTxt = b.status === 'expired' ? '<b style="color:var(--red)">الاشتراك منتهي</b>' : b.status === 'suspended' ? '<b style="color:var(--red)">الحساب موقوف</b>' : '<b style="color:var(--green)">فعّال</b>';
-  $('billStatus').innerHTML = `<h3 style="margin-top:0">اشتراككم</h3><div>${stTxt} · ${b.trial ? 'تجربة مجانية' : esc(b.plan_name || 'اشتراك')}${b.max_employees ? ` · لحد ${b.max_employees} موظف` : ''}</div>
-    ${b.expires_at ? `<div class="muted">ينتهي ${b.expires_at}${b.days_left != null && b.days_left >= 0 ? ` (باقي ${b.days_left} يوم)` : ''}</div>` : ''}`;
+  $('billStatus').innerHTML = `<h3 style="margin-top:0">اشتراككم</h3><div>${stTxt} · ${b.trial ? 'تجربة مجانية' : esc(b.plan_name || 'اشتراك')}${b.max_employees ? ` · حتى ${b.max_employees} موظف` : ''}</div>
+    ${b.expires_at ? `<div class="muted">ينتهي ${b.expires_at}${b.days_left != null && b.days_left >= 0 ? ` (متبقٍ ${b.days_left} يوم)` : ''}</div>` : ''}`;
   $('billPlans').innerHTML = b.plans.length ? b.plans.map((p) => `<button class="plan" data-id="${p.id}"><b>${esc(p.name)}</b><div class="pr">${Number(p.price).toLocaleString('en-US')} ${CUR}</div>
-    <div class="muted">${p.max_employees ? 'لحد ' + p.max_employees + ' موظف' : 'موظفين بلا حد'} · ${p.months === 1 ? 'شهر' : p.months === 12 ? 'سنة' : p.months + ' أشهر'}</div></button>`).join('') : '<p class="muted">ماكو باقات معروضة حالياً. تواصل ويانا.</p>';
+    <div class="muted">${p.max_employees ? 'حتى ' + p.max_employees + ' موظف' : 'عدد غير محدود من الموظفين'} · ${p.months === 1 ? 'شهر' : p.months === 12 ? 'سنة' : p.months + ' أشهر'}</div></button>`).join('') : '<p class="muted">لا توجد باقات معروضة حالياً. تواصل معنا.</p>';
   document.querySelectorAll('.plan').forEach((el) => (el.onclick = () => { billPlan = Number(el.dataset.id); document.querySelectorAll('.plan').forEach((x) => x.classList.toggle('on', x === el)); }));
   if (billPlan) document.querySelector(`.plan[data-id="${billPlan}"]`)?.classList.add('on');
-  $('payInfo').textContent = b.pay_info || `تواصل ويانا لطريقة الدفع${b.support_phone ? ': ' + b.support_phone : ''}.`;
+  $('payInfo').textContent = b.pay_info || `تواصل معنا لمعرفة طريقة الدفع${b.support_phone ? ': ' + b.support_phone : ''}.`;
   $('payTable2').innerHTML = b.payments.length ? '<tr><th>التاريخ</th><th>الباقة</th><th>المبلغ</th><th>الطريقة</th><th>الحالة</th></tr>' + b.payments.map((p) => `<tr><td>${esc(p.created_at.slice(0, 10))}</td><td>${esc(p.plan_name)}</td><td>${money(p.amount)}</td><td>${esc(p.method)}${p.reference ? ' · ' + esc(p.reference) : ''}</td>
-    <td><span class="st ${p.status}">${PAY_ST[p.status] || p.status}</span>${p.reply ? ' ' + esc(p.reply) : ''}</td></tr>`).join('') : '<tr><td class="muted">ماكو دفعات بعد.</td></tr>';
+    <td><span class="st ${p.status}">${PAY_ST[p.status] || p.status}</span>${p.reply ? ' ' + esc(p.reply) : ''}</td></tr>`).join('') : '<tr><td class="muted">لا توجد دفعات بعد.</td></tr>';
   return b;
 }
 $('payReceipt').onchange = () => {
@@ -862,17 +870,18 @@ $('payReceipt').onchange = () => {
   img.src = URL.createObjectURL(f);
 };
 $('paySend').onclick = async () => {
-  if (!billPlan) return msg('payMsg', 'اختار الباقة أول', false);
+  if (!billPlan) return msg('payMsg', 'اختر الباقة أولاً', false);
   $('paySend').disabled = true;
   try { await api('api/billing', { method: 'POST', body: JSON.stringify({ plan_id: billPlan, method: $('payMethod').value, reference: $('payRef').value, receipt: receiptData }) });
-    msg('payMsg', 'وصلنا الوصل ✅ نتأكد منه ونفعّل الباقة بأقرب وقت.', true); $('payRef').value = ''; $('payReceipt').value = ''; receiptData = ''; $('payPreview').classList.add('hidden'); loadBilling(); }
+    msg('payMsg', 'استلمنا الإيصال ✅ سنتحقق منه ونفعّل الباقة في أقرب وقت.', true); $('payRef').value = ''; $('payReceipt').value = ''; receiptData = ''; $('payPreview').classList.add('hidden'); loadBilling(); }
   catch (e) { msg('payMsg', e.message, false); }
   $('paySend').disabled = false;
 };
 // إذا الاشتراك منتهي: نفتح صفحة الدفع بس
 async function billingOnly() {
   try { const b = await loadBilling(); if (b.status === 'active') return false; } catch (e) { return false; }
-  $('loginBox').classList.add('hidden'); $('app').classList.remove('hidden'); $('logout').classList.remove('hidden');
+  $('loginBox').classList.add('hidden'); $('app').classList.remove('hidden'); $('logout').classList.remove('hidden'); document.body.classList.remove('logged-out');
+  $('pageTitle').textContent = 'الاشتراك'; $('pageSub').textContent = 'انتهى اشتراككم. اختاروا باقة وأرسلوا إيصال الدفع لإعادة التفعيل.';
   document.querySelectorAll('.tabs button').forEach((x) => x.classList.toggle('hidden', x.dataset.tab !== 'billing'));
   document.querySelectorAll('section').forEach((s) => s.classList.toggle('hidden', s.id !== 'tab-billing'));
   document.querySelector('.tabs [data-tab=billing]').classList.add('active');
@@ -886,11 +895,11 @@ async function start() {
   const sub = w.subscription || {};
   const plan = sub.trial ? 'تجربة مجانية' : (sub.plan_name ? 'باقة ' + sub.plan_name : 'باقتك');
   const wa = (sub.support_phone || '').replace(/[^0-9]/g, '').replace(/^0/, '964');
-  const up = wa && role === 'admin' ? ` <a target="_blank" rel="noopener" href="https://wa.me/${wa}?text=${encodeURIComponent('أريد ' + (sub.trial ? 'أفعّل' : 'أكبّر') + ' باقة البرنامج لشركة ' + (document.querySelector('.company-name')?.textContent || '') + ' (' + SLUG + ')')}">${sub.trial ? 'فعّل باقة' : 'كبّر الباقة'}</a>` : '';
-  $('empLimit').innerHTML = (sub.max_employees ? `${esc(plan)}: ${sub.employees} من ${sub.max_employees} موظف` : esc(plan)) + (sub.expires_at ? ` · لحد ${sub.expires_at}` : '') + up;
+  const up = wa && role === 'admin' ? ` <a target="_blank" rel="noopener" href="https://wa.me/${wa}?text=${encodeURIComponent('أرغب في ' + (sub.trial ? 'تفعيل' : 'ترقية') + ' باقة النظام لشركة ' + (document.querySelector('.company-name')?.textContent || '') + ' (' + SLUG + ')')}">${sub.trial ? 'فعّل باقة' : 'رقِّ الباقة'}</a>` : '';
+  $('empLimit').innerHTML = (sub.max_employees ? `${esc(plan)}: ${sub.employees} من ${sub.max_employees} موظف` : esc(plan)) + (sub.expires_at ? ` · حتى ${sub.expires_at}` : '') + up;
   let warn = '';
-  if (sub.days_left != null && sub.days_left <= 7) warn = sub.days_left <= 0 ? 'اشتراككم ينتهي اليوم. جدّدوه حتى ما يوقف البرنامج.' : `باقي ${sub.days_left} يوم على نهاية ${sub.trial ? 'التجربة المجانية' : 'اشتراككم'} (${sub.expires_at}). جدّدوه حتى ما يوقف البرنامج.`;
-  else if (sub.trial) warn = `أنتم على التجربة المجانية (${sub.max_employees} موظف) لحد ${sub.expires_at}.`;
+  if (sub.days_left != null && sub.days_left <= 7) warn = sub.days_left <= 0 ? 'ينتهي اشتراككم اليوم. جدّدوه حتى لا يتوقف النظام.' : `متبقٍ ${sub.days_left} يوم على نهاية ${sub.trial ? 'التجربة المجانية' : 'اشتراككم'} (${sub.expires_at}). جدّدوه حتى لا يتوقف النظام.`;
+  else if (sub.trial) warn = `أنتم على التجربة المجانية (${sub.max_employees} موظف) حتى ${sub.expires_at}.`;
   $('warnBar').classList.toggle('hidden', !warn); if (warn) $('warnBar').innerHTML = esc(warn) + up;
   $('adminPwCard').classList.toggle('hidden', role !== 'admin');
   $('qrImg').src = BASE + 'qr.svg';
@@ -901,13 +910,14 @@ async function start() {
   ['leaves', 'settings'].forEach((t) => document.querySelector(`.tabs [data-tab=${t}]`).classList.toggle('hidden', acc));
   document.querySelectorAll('.adminOnly').forEach((e) => e.classList.toggle('hidden', acc));
   if (acc) document.querySelector('.tabs [data-tab=payroll]').click();
-  $('loginBox').classList.add('hidden'); $('app').classList.remove('hidden'); $('logout').classList.remove('hidden');
+  $('loginBox').classList.add('hidden'); $('app').classList.remove('hidden'); $('logout').classList.remove('hidden'); document.body.classList.remove('logged-out');
+  $('pageSub').textContent = PAGE_SUB.today;
   const today = new Date().toLocaleDateString('en-CA', { timeZone: APP_TZ });
   $('rTo').value = today; $('rFrom').value = today.slice(0, 8) + '01'; $('lFrom').value = $('lTo').value = today;
   $('lMonth').value = $('pMonth').value = today.slice(0, 7);
   loadToday().catch(() => {}); loadEmployees().catch(() => {});
 }
-// دخول الدعم الفني من لوحة صاحب البرنامج
+// دخول الدعم الفني من لوحة مالك النظام
 {
   const m = /support=([a-f0-9]{48})/.exec(location.hash);
   if (m) { store.set('admin_token', m[1]); history.replaceState(null, '', location.pathname); }

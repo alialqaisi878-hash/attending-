@@ -32,9 +32,9 @@ master.exec(`
     slug TEXT PRIMARY KEY,
     name TEXT NOT NULL,
     active INTEGER NOT NULL DEFAULT 1,
-    expires_at TEXT,                 -- آخر يوم بالاشتراك (YYYY-MM-DD)، فارغ = بدون انتهاء
+    expires_at TEXT,                 -- آخر يوم في الاشتراك (YYYY-MM-DD)، فارغ = دون انتهاء
     max_employees INTEGER NOT NULL DEFAULT 0,  -- 0 = بدون حد
-    price REAL NOT NULL DEFAULT 0,   -- سعر الاشتراك الشهري (للمتابعة بس)
+    price REAL NOT NULL DEFAULT 0,   -- سعر الاشتراك الشهري (للمتابعة فقط)
     contact_name TEXT DEFAULT '',
     phone TEXT DEFAULT '',
     notes TEXT DEFAULT '',
@@ -46,12 +46,12 @@ master.exec(`
     max_employees INTEGER NOT NULL DEFAULT 0,  -- 0 = مفتوح
     months INTEGER NOT NULL DEFAULT 1,         -- مدة الباقة
     price REAL NOT NULL DEFAULT 0,             -- سعر الباقة كاملة
-    active INTEGER NOT NULL DEFAULT 1,         -- تطلع للزبائن
+    active INTEGER NOT NULL DEFAULT 1,         -- تظهر للعملاء
     sort INTEGER NOT NULL DEFAULT 0
   );
   CREATE TABLE IF NOT EXISTS super_sessions (token TEXT PRIMARY KEY, expires INTEGER NOT NULL);
   CREATE TABLE IF NOT EXISTS master_settings (key TEXT PRIMARY KEY, value TEXT);
-  CREATE TABLE IF NOT EXISTS payments (     -- دفعات الاشتراك: الشركة ترسل الوصل وصاحب البرنامج يوافق
+  CREATE TABLE IF NOT EXISTS payments (     -- دفعات الاشتراك: ترسل الشركة الإيصال ويوافق مالك النظام
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     slug TEXT NOT NULL, plan_id INTEGER NOT NULL, plan_name TEXT, amount REAL,
     method TEXT DEFAULT '', reference TEXT DEFAULT '', receipt TEXT DEFAULT '',
@@ -114,16 +114,16 @@ function companyStatus(c, t) {
 }
 function statusMessage(st) {
   const phone = mget('support_phone');
-  const contact = phone ? ` تواصل ويانا على ${phone}.` : ' تواصل ويا الشركة المزودة للبرنامج.';
-  if (st === 'suspended') return 'حساب الشركة موقوف حالياً.' + contact;
-  if (st === 'expired') return 'انتهى اشتراك الشركة بالبرنامج. البيانات محفوظة وترجع أول ما يتجدد الاشتراك.' + contact;
+  const contact = phone ? ` تواصل معنا على ${phone}.` : ' تواصل مع الشركة المزوّدة للنظام.';
+  if (st === 'suspended') return 'حساب الشركة موقوف حاليًا.' + contact;
+  if (st === 'expired') return 'انتهى اشتراك الشركة في النظام. البيانات محفوظة وستعود فور تجديد الاشتراك.' + contact;
   return '';
 }
 
 // ---------- الشركة التجريبية (محاكاة) ----------
 function ensureDemo() {
   if (!getCompany(DEMO_SLUG)) {
-    master.prepare("INSERT INTO companies(slug, name, max_employees, notes) VALUES (?, 'شركة المستقبل (تجريبية)', 10, 'شركة تجريبية للعرض، ترجع كل يوم')").run(DEMO_SLUG);
+    master.prepare("INSERT INTO companies(slug, name, max_employees, notes) VALUES (?, 'شركة المستقبل (تجريبية)', 10, 'شركة تجريبية للعرض، تُعاد يوميًا')").run(DEMO_SLUG);
     openTenant(DEMO_SLUG).setAdminPassword(randomPassword(16));
   }
   seedDemo(openTenant(DEMO_SLUG));
@@ -180,17 +180,17 @@ function randomSlug() {
   for (;;) { const s = 'c' + crypto.randomBytes(3).toString('hex'); if (!getCompany(s)) return s; }
 }
 app.post('/api/signup', (req, res) => {
-  if (mget('signup_enabled') !== '1') return res.status(403).json({ error: 'التسجيل متوقف حالياً. تواصل ويانا.' });
+  if (mget('signup_enabled') !== '1') return res.status(403).json({ error: 'التسجيل متوقف حاليًا. تواصل معنا.' });
   const key = 'signup:' + req.ip;
-  if (signupLimiter.blocked(key)) return res.status(429).json({ error: 'سجّلت أكثر من مرة اليوم. تواصل ويانا إذا تحتاج شركة ثانية.' });
+  if (signupLimiter.blocked(key)) return res.status(429).json({ error: 'سجّلت أكثر من مرة اليوم. تواصل معنا إذا احتجت إلى شركة أخرى.' });
   const b = req.body || {};
   const name = String(b.company_name || '').trim();
   const phone = String(b.phone || '').replace(/[^0-9+]/g, '');
   const password = String(b.password || '');
   let slug = String(b.slug || '').trim().toLowerCase();
   if (!name || name.length > 80) return res.status(400).json({ error: 'اكتب اسم الشركة' });
-  if (!/^\+?[0-9]{7,15}$/.test(phone)) return res.status(400).json({ error: 'اكتب رقم تلفون صحيح' });
-  if (password.length < 8) return res.status(400).json({ error: 'الباسورد لازم 8 أحرف على الأقل' });
+  if (!/^\+?[0-9]{7,15}$/.test(phone)) return res.status(400).json({ error: 'أدخل رقم هاتف صحيحًا' });
+  if (password.length < 8) return res.status(400).json({ error: 'يجب ألا تقل كلمة المرور عن 8 أحرف' });
   if (slug) {
     const err = validCompany({ slug, name }, true);
     if (err) return res.status(400).json({ error: err });
@@ -203,6 +203,7 @@ app.post('/api/signup', (req, res) => {
   res.json({ ok: true, slug, expires_at: c.expires_at, token: openTenant(slug).supportSession(), url: `/${slug}/` });
 });
 for (const f of ['style.css', 'icon.svg']) app.get('/' + f, (req, res) => res.sendFile(path.join(PUBLIC_DIR, f)));
+app.use('/fonts', express.static(path.join(PUBLIC_DIR, 'fonts'), { maxAge: '30d' }));
 // زر «جرّب» بالصفحة الرئيسية والتطبيق: يفتح الشركة التجريبية كمدير أو كموظف
 app.post('/api/demo', (req, res) => {
   const t = openTenant(DEMO_SLUG);
@@ -250,16 +251,16 @@ app.get('/super/api/companies', superAuth, (req, res) => {
 function validCompany(b, isNew) {
   if (isNew) {
     const slug = String(b.slug || '').trim().toLowerCase();
-    if (!SLUG_RE.test(slug)) return 'رمز الشركة: حروف إنگليزية صغيرة وأرقام وشرطة (-)، من 2 إلى 30 حرف';
-    if (RESERVED.has(slug)) return 'هذا الرمز محجوز، اختار غيره';
-    if (getCompany(slug)) return 'الرمز مستعمل لشركة ثانية';
+    if (!SLUG_RE.test(slug)) return 'رمز الشركة: أحرف إنجليزية صغيرة وأرقام وشرطة (-)، من 2 إلى 30 حرفًا';
+    if (RESERVED.has(slug)) return 'هذا الرمز محجوز، اختر رمزًا آخر';
+    if (getCompany(slug)) return 'الرمز مستخدم لشركة أخرى';
     if (!String(b.name || '').trim()) return 'اكتب اسم الشركة';
   }
   if (b.name !== undefined && !String(b.name).trim()) return 'اكتب اسم الشركة';
   if (b.expires_at !== undefined && b.expires_at !== '' && b.expires_at !== null && !DATE_RE.test(b.expires_at)) return 'تاريخ الانتهاء غير صحيح';
   if (b.max_employees !== undefined && !(Number(b.max_employees) >= 0)) return 'عدد الموظفين غير صحيح';
   if (b.price !== undefined && !(Number(b.price) >= 0)) return 'السعر غير صحيح';
-  if (b.admin_password && String(b.admin_password).length < 8) return 'باسورد المدير لازم 8 أحرف على الأقل';
+  if (b.admin_password && String(b.admin_password).length < 8) return 'يجب ألا تقل كلمة مرور المدير عن 8 أحرف';
   return null;
 }
 const addMonths = (date, n) => {
@@ -333,7 +334,7 @@ function activatePlan(slug, planId) {
   const n = { ...c }; applyPlan(n, c, p);
   master.prepare('UPDATE companies SET expires_at = ?, max_employees = ?, price = ?, active = 1, plan_id = ?, plan_name = ?, trial = 0 WHERE slug = ?')
     .run(n.expires_at, n.max_employees, n.price, n.plan_id, n.plan_name, slug);
-  slog(slug, `تفعيل باقة ${p.name} لحد ${n.expires_at}`);
+  slog(slug, `تفعيل باقة ${p.name} حتى ${n.expires_at}`);
   return n;
 }
 app.put('/super/api/companies/:slug', superAuth, (req, res) => {
@@ -366,13 +367,13 @@ app.put('/super/api/companies/:slug', superAuth, (req, res) => {
   const changes = [];
   if (b.plan_id) changes.push(`تفعيل باقة ${n.plan_name}`);
   if (n.active !== c.active) changes.push(n.active ? 'تفعيل' : 'إيقاف');
-  if (n.expires_at !== c.expires_at) changes.push(`الاشتراك لحد ${n.expires_at || 'بدون انتهاء'}`);
+  if (n.expires_at !== c.expires_at) changes.push(`الاشتراك حتى ${n.expires_at || 'بدون انتهاء'}`);
   if (n.max_employees !== c.max_employees) changes.push(`حد الموظفين ${n.max_employees || 'مفتوح'}`);
   let password = null;
   if (b.reset_password) {
     password = b.admin_password ? String(b.admin_password) : randomPassword(10);
     openTenant(c.slug).setAdminPassword(password);
-    changes.push('باسورد مدير جديد');
+    changes.push('كلمة مرور جديدة للمدير');
   }
   if (changes.length) slog(c.slug, changes.join('، '));
   res.json({ ok: true, expires_at: n.expires_at, admin_password: password });
@@ -388,8 +389,8 @@ app.post('/super/api/companies/:slug/support-login', superAuth, (req, res) => {
 app.delete('/super/api/companies/:slug', superAuth, (req, res) => {
   const c = getCompany(req.params.slug);
   if (!c) return res.status(404).json({ error: 'الشركة غير موجودة' });
-  if (c.active) return res.status(400).json({ error: 'وقّف الشركة أول، وبعدين احذفها' });
-  if (String((req.body || {}).confirm || '') !== c.slug) return res.status(400).json({ error: `اكتب رمز الشركة (${c.slug}) حتى نتأكد` });
+  if (c.active) return res.status(400).json({ error: 'أوقف الشركة أولًا ثم احذفها' });
+  if (String((req.body || {}).confirm || '') !== c.slug) return res.status(400).json({ error: `اكتب رمز الشركة (${c.slug}) للتأكيد` });
   const t = tenants.get(c.slug);
   if (t) { t.close(); tenants.delete(c.slug); }
   if (!MEMORY) {
@@ -409,14 +410,14 @@ app.get('/super/api/payments', superAuth, (req, res) => res.json(master.prepare(
 app.get('/super/api/payments/:id/receipt', superAuth, (req, res) => {
   const p = master.prepare('SELECT receipt FROM payments WHERE id = ?').get(Number(req.params.id));
   const m = /^data:([^;]+);base64,(.*)$/.exec(p?.receipt || '');
-  if (!m) return res.status(404).json({ error: 'ماكو وصل' });
+  if (!m) return res.status(404).json({ error: 'لا يوجد إيصال' });
   res.setHeader('Content-Type', m[1]); res.setHeader('Content-Security-Policy', "default-src 'none'; sandbox");
   res.send(Buffer.from(m[2], 'base64'));
 });
 app.post('/super/api/payments/:id', superAuth, (req, res) => {
   const p = master.prepare('SELECT * FROM payments WHERE id = ?').get(Number(req.params.id));
   if (!p) return res.status(404).json({ error: 'الدفعة غير موجودة' });
-  if (p.status !== 'pending') return res.status(400).json({ error: 'تم الرد عليها مسبقاً' });
+  if (p.status !== 'pending') return res.status(400).json({ error: 'تم الرد عليها مسبقًا' });
   const approve = (req.body || {}).decision === 'approve';
   const reply = String((req.body || {}).reply || '').trim().slice(0, 300);
   let n = null;
@@ -446,8 +447,8 @@ app.put('/super/api/settings', superAuth, (req, res) => {
     mset('trial_employees', Number(b.trial_employees));
   }
   if (b.new_password !== undefined) {
-    if (!checkPassword(String(b.old_password || ''), mget('super_hash'))) return res.status(400).json({ error: 'الباسورد الحالي غير صحيح' });
-    if (String(b.new_password).length < 10) return res.status(400).json({ error: 'الباسورد الجديد لازم 10 أحرف على الأقل' });
+    if (!checkPassword(String(b.old_password || ''), mget('super_hash'))) return res.status(400).json({ error: 'كلمة المرور الحالية غير صحيحة' });
+    if (String(b.new_password).length < 10) return res.status(400).json({ error: 'يجب ألا تقل كلمة المرور الجديدة عن 10 أحرف' });
     mset('super_hash', hashPassword(String(b.new_password)));
     master.prepare('DELETE FROM super_sessions WHERE token != ?').run(req.token);
   }
@@ -464,18 +465,18 @@ function billing(req, res, c, t) {
       payments: master.prepare('SELECT * FROM payments WHERE slug = ? ORDER BY id DESC LIMIT 10').all(c.slug).map(({ receipt, ...p }) => ({ ...p, has_receipt: !!receipt })) });
   }
   if (req.method !== 'POST') return res.status(405).json({ error: 'غير مسموح' });
-  if (c.slug === DEMO_SLUG) return res.status(403).json({ error: 'هذي شركة تجريبية. سجّل شركتك مجاناً حتى تشترك.' });
+  if (c.slug === DEMO_SLUG) return res.status(403).json({ error: 'هذه شركة تجريبية. سجّل شركتك مجانًا للاشتراك.' });
   const b = req.body || {};
   const p = master.prepare('SELECT * FROM plans WHERE id = ? AND active = 1').get(Number(b.plan_id));
-  if (!p) return res.status(400).json({ error: 'اختار الباقة' });
+  if (!p) return res.status(400).json({ error: 'اختر الباقة' });
   const reference = String(b.reference || '').trim().slice(0, 100);
   const receipt = String(b.receipt || '');
-  if (receipt && (!/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(receipt) || receipt.length > 800 * 1024)) return res.status(400).json({ error: 'صورة الوصل لازم PNG أو JPG وأقل من 600 كيلوبايت' });
-  if (!receipt && !reference) return res.status(400).json({ error: 'ارفع صورة الوصل أو اكتب رقم العملية' });
-  if (master.prepare("SELECT COUNT(*) n FROM payments WHERE slug = ? AND status = 'pending'").get(c.slug).n >= 3) return res.status(400).json({ error: 'عندكم دفعات تنتظر التأكيد. نأكدها بأقرب وقت.' });
+  if (receipt && (!/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(receipt) || receipt.length > 800 * 1024)) return res.status(400).json({ error: 'يجب أن تكون صورة الإيصال PNG أو JPG وأقل من 600 كيلوبايت' });
+  if (!receipt && !reference) return res.status(400).json({ error: 'ارفع صورة الإيصال أو اكتب رقم العملية' });
+  if (master.prepare("SELECT COUNT(*) n FROM payments WHERE slug = ? AND status = 'pending'").get(c.slug).n >= 3) return res.status(400).json({ error: 'لديكم دفعات بانتظار التأكيد، وسنؤكدها في أقرب وقت.' });
   const r = master.prepare('INSERT INTO payments(slug, plan_id, plan_name, amount, method, reference, receipt) VALUES (?, ?, ?, ?, ?, ?, ?)')
     .run(c.slug, p.id, p.name, p.price, String(b.method || '').trim().slice(0, 40), reference, receipt);
-  slog(c.slug, `دفعة جديدة تنتظر التأكيد: ${p.name} (${p.price})`);
+  slog(c.slug, `دفعة جديدة بانتظار التأكيد: ${p.name} (${p.price})`);
   res.json({ ok: true, id: Number(r.lastInsertRowid) });
 }
 
@@ -491,7 +492,7 @@ app.use('/:slug', (req, res, next) => {
   }
   const t = openTenant(slug);
   if (slug === DEMO_SLUG && req.method !== 'GET' && /^\/api\/(admin\/(reset|password|settings)|me\/password)/.test(req.path)) {
-    return res.status(403).json({ error: 'هذي شركة تجريبية، هذا الخيار يشتغل بشركتك الحقيقية. سجّل شركتك مجاناً.' });
+    return res.status(403).json({ error: 'هذه شركة تجريبية، وهذا الخيار يعمل في شركتك الفعلية. سجّل شركتك مجانًا.' });
   }
   if (req.path === '/api/billing') return billing(req, res, c, t);
   const st = companyStatus(c, t);

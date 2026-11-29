@@ -91,7 +91,7 @@ test('employee limit per plan', async () => {
   assert.ok((await post('/small/api/admin/employees', { username: 'e1', name: '1', password: 'pass1234' }, t)).ok);
   assert.ok((await post('/small/api/admin/employees', { username: 'e2', name: '2', password: 'pass1234' }, t)).ok);
   const over = await post('/small/api/admin/employees', { username: 'e3', name: '3', password: 'pass1234' }, t);
-  assert.equal(over.status, 400); assert.match((await over.json()).error, /للحد الأقصى/);
+  assert.equal(over.status, 400); assert.match((await over.json()).error, /الحد الأقصى/);
   const id = (await get('/small/api/admin/employees', t))[0].id;
   assert.ok((await put('/small/api/admin/employees/' + id, { active: 0 }, t)).ok);
   assert.ok((await post('/small/api/admin/employees', { username: 'e3', name: '3', password: 'pass1234' }, t)).ok);

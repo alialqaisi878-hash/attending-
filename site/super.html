@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>لوحة صاحب البرنامج</title>
+<title>لوحة مالك النظام</title>
 <link rel="stylesheet" href="/style.css">
 <link rel="icon" href="/icon.svg">
 <style>
@@ -13,10 +13,11 @@
   td .small-btn { margin: 2px 0; }
 </style>
 </head>
-<body>
-<header><div class="brand"><img src="/icon.svg" alt=""><h1>لوحة صاحب البرنامج</h1></div><a href="#" id="logout" class="hidden">خروج</a></header>
+<body class="logged-out">
+<header><div class="brand"><span class="brand-mark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M7 11a5 5 0 0 1 10 0v2"/><path d="M9.5 17c.8-1.6.8-3.4.8-5a1.7 1.7 0 0 1 3.4 0c0 2.2-.4 4.4-1.5 6.4"/><path d="M4.5 14c.3-1 .3-2 .3-3a7.2 7.2 0 0 1 12.2-5.2"/><path d="M19 9c.3 1 .3 2 .3 3.3 0 2.6-.4 5-1.2 7"/></svg></span><h1>لوحة مالك النظام</h1></div><a href="#" id="logout" class="hidden">تسجيل الخروج</a></header>
 <main style="max-width:1200px">
-  <div class="card narrow" id="loginBox">
+  <div class="card narrow auth" id="loginBox">
+    <div class="auth-head"><div class="brand-mark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M7 11a5 5 0 0 1 10 0v2"/><path d="M9.5 17c.8-1.6.8-3.4.8-5a1.7 1.7 0 0 1 3.4 0c0 2.2-.4 4.4-1.5 6.4"/><path d="M4.5 14c.3-1 .3-2 .3-3a7.2 7.2 0 0 1 12.2-5.2"/><path d="M19 9c.3 1 .3 2 .3 3.3 0 2.6-.4 5-1.2 7"/></svg></div><h2>لوحة مالك النظام</h2><p>إدارة الشركات والاشتراكات والدفعات</p></div>
     <label for="pass">كلمة المرور</label>
     <input id="pass" type="password" dir="ltr" autocomplete="current-password">
     <button style="width:100%;margin-top:14px" id="loginBtn">دخول</button>
@@ -35,7 +36,7 @@
 
     <div class="card" id="payCard" style="border:2px solid var(--primary)">
       <h3 style="margin-top:0">💳 دفعات تنتظر التأكيد <span id="payCnt" class="muted"></span></h3>
-      <p class="muted" style="margin-top:0">الشركة تختار باقة من لوحتها وترفع وصل الدفع. شوف الوصل، وإذا الفلوس وصلتك اضغط «تأكيد»: الباقة تتفعّل وحدها والمدة تنضاف لاشتراكها.</p>
+      <p class="muted" style="margin-top:0">تختار الشركة باقة من لوحتها وترفع إيصال الدفع. راجع الإيصال، وإذا استلمت المبلغ اضغط «تأكيد وتفعيل»، فتُفعَّل الباقة وتُضاف مدتها إلى اشتراك الشركة.</p>
       <div class="table-wrap"><table id="payTable"></table></div>
     </div>
 
@@ -46,7 +47,7 @@
 
     <div class="card">
       <h3 style="margin-top:0">الباقات</h3>
-      <p class="muted" style="margin-top:0">الباقات تطلع للزبائن بالصفحة الرئيسية. لما تفعّل باقة لشركة: عدد موظفينها يصير حسب الباقة، والمدة تنضاف لاشتراكها.</p>
+      <p class="muted" style="margin-top:0">تظهر الباقات للعملاء في الصفحة الرئيسية. عند تفعيل باقة لشركة يصبح حدّ موظفيها وفق الباقة، وتُضاف المدة إلى اشتراكها.</p>
       <div class="table-wrap"><table id="planTable"></table></div>
       <div class="row" style="align-items:end;margin-top:10px">
         <div><label>اسم الباقة</label><input id="plName" placeholder="مثلاً: الأساسية"></div>
@@ -54,26 +55,26 @@
         <div><label>المدة (شهر)</label><input type="number" min="1" max="36" id="plMonths" value="1"></div>
         <div><label>السعر</label><input type="number" min="0" id="plPrice"></div>
       </div>
-      <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="plActive" style="width:auto" checked> تطلع للزبائن بالصفحة الرئيسية</label>
+      <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="plActive" style="width:auto" checked> تظهر للعملاء في الصفحة الرئيسية</label>
       <div class="row" style="margin-top:10px"><button id="plSave">إضافة باقة</button><button class="secondary hidden" id="plCancel">إلغاء التعديل</button></div>
       <div class="msg" id="plMsg"></div>
     </div>
 
     <div class="card narrow">
-      <h3 style="margin-top:0">إعدادات البرنامج</h3>
-      <label>اسم البرنامج (يطلع بالصفحة الرئيسية)</label><input id="pName">
-      <label>رقم التواصل (واتساب) يطلع للزبائن ولما ينتهي الاشتراك</label><input id="pPhone" dir="ltr" placeholder="07xxxxxxxxx">
-      <label style="display:flex;gap:8px;align-items:center;margin-top:12px"><input type="checkbox" id="pSignup" style="width:auto"> أي واحد يكدر يسجّل شركته من الصفحة الرئيسية</label>
+      <h3 style="margin-top:0">إعدادات النظام</h3>
+      <label>اسم النظام (يظهر في الصفحة الرئيسية)</label><input id="pName">
+      <label>رقم التواصل (واتساب) يظهر للعملاء وعند انتهاء الاشتراك</label><input id="pPhone" dir="ltr" placeholder="07xxxxxxxxx">
+      <label style="display:flex;gap:8px;align-items:center;margin-top:12px"><input type="checkbox" id="pSignup" style="width:auto"> السماح لأي شخص بتسجيل شركته من الصفحة الرئيسية</label>
       <div class="row">
         <div><label>أيام التجربة المجانية</label><input type="number" min="1" max="90" id="pTrialDays"></div>
-        <div><label>عدد الموظفين بالتجربة</label><input type="number" min="1" max="100" id="pTrialEmps"></div>
+        <div><label>عدد الموظفين في التجربة</label><input type="number" min="1" max="100" id="pTrialEmps"></div>
       </div>
-      <label>طرق الدفع (تطلع للشركات لما تشترك: رقم زين كاش، كي كارد، حساب بنكي...)</label>
+      <label>طرق الدفع (تظهر للشركات عند الاشتراك: رقم زين كاش، كي كارد، حساب بنكي...)</label>
       <textarea id="pPay" rows="4" style="width:100%;font:inherit;padding:10px;border-radius:8px;border:1px solid #d9dee8" placeholder="زين كاش: 07xxxxxxxxx (باسم ...)&#10;كي كارد: xxxx xxxx xxxx xxxx"></textarea>
       <button style="margin-top:12px" id="pSave">حفظ</button>
-      <h3>تغيير باسوردك</h3>
-      <label>الباسورد الحالي</label><input type="password" id="pOld" dir="ltr">
-      <label>الباسورد الجديد (10 أحرف أو أكثر)</label><input type="password" id="pNew" dir="ltr">
+      <h3>تغيير كلمة مرورك</h3>
+      <label>كلمة المرور الحالية</label><input type="password" id="pOld" dir="ltr">
+      <label>كلمة المرور الجديدة (10 أحرف على الأقل)</label><input type="password" id="pNew" dir="ltr">
       <button class="secondary" style="margin-top:12px" id="pPw">تغيير</button>
       <div class="msg" id="pMsg"></div>
     </div>
@@ -89,7 +90,7 @@
   <h3 style="margin-top:0" id="dTitle">شركة</h3>
   <div class="row">
     <div><label>اسم الشركة</label><input id="fName"></div>
-    <div><label>رمز الشركة بالرابط (إنگليزي)</label><input id="fSlug" dir="ltr" autocapitalize="off" placeholder="alnoor"></div>
+    <div><label>رمز الشركة في الرابط (بالإنجليزية)</label><input id="fSlug" dir="ltr" autocapitalize="off" placeholder="alnoor"></div>
   </div>
   <p class="muted" id="fLink" style="margin:4px 0 0" dir="ltr"></p>
   <div class="row">
@@ -99,10 +100,10 @@
   </div>
   <div class="row">
     <div><label>اسم المسؤول</label><input id="fContact"></div>
-    <div><label>رقم التلفون</label><input id="fPhone" dir="ltr"></div>
+    <div><label>رقم الهاتف</label><input id="fPhone" dir="ltr"></div>
   </div>
   <label>ملاحظات</label><input id="fNotes">
-  <div id="newOnly"><label>باسورد مدير الشركة (اتركه فارغ حتى يتولد تلقائياً)</label><input id="fPass" dir="ltr" autocomplete="off"></div>
+  <div id="newOnly"><label>كلمة مرور مدير الشركة (اتركها فارغة لتوليدها تلقائياً)</label><input id="fPass" dir="ltr" autocomplete="off"></div>
   <div class="row" style="margin-top:16px"><button id="fSave">حفظ</button><button class="secondary" id="fCancel">إلغاء</button></div>
   <div class="msg" id="fMsg"></div>
 </dialog>
@@ -117,7 +118,7 @@
 
 <dialog id="welcome">
   <h3 style="margin-top:0">معلومات الدخول للشركة</h3>
-  <p class="muted" style="margin-top:0">انسخها ودزها للشركة. الباسورد ما يطلع مرة ثانية (تكدر تسوي واحد جديد بأي وقت).</p>
+  <p class="muted" style="margin-top:0">انسخها وأرسلها إلى الشركة. لن تظهر كلمة المرور مرة أخرى (يمكنك إنشاء واحدة جديدة في أي وقت).</p>
   <textarea id="wText" readonly></textarea>
   <div class="row" style="margin-top:12px"><button id="wCopy">نسخ</button><a id="wWa" target="_blank" rel="noopener"><button class="secondary" style="width:100%">إرسال واتساب</button></a><button class="secondary" onclick="welcome.close()">إغلاق</button></div>
 </dialog>
@@ -130,7 +131,7 @@ const store = { get: (k) => { try { return localStorage.getItem(k) || ''; } catc
 function msg(id, text, ok) { const m = $(id); m.textContent = text; m.className = 'msg ' + (ok ? 'ok' : 'err'); }
 async function api(url, opts = {}) {
   const r = await fetch(url, { ...opts, headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + store.get('super_token') } });
-  if (r.status === 401 && !url.endsWith('/login')) { logout(); throw new Error('سجّل دخول من جديد'); }
+  if (r.status === 401 && !url.endsWith('/login')) { logout(); throw new Error('سجّل الدخول من جديد'); }
   const d = await r.json(); if (!r.ok) throw new Error(d.error || 'خطأ'); return d;
 }
 function logout() { store.del('super_token'); $('app').classList.add('hidden'); $('logout').classList.add('hidden'); $('loginBox').classList.remove('hidden'); }
@@ -150,7 +151,7 @@ async function load() {
   $('tEmployees').textContent = d.totals.employees; $('tIncome').textContent = money(d.totals.monthly_income);
   $('cTable').innerHTML = rows.length ? '<tr><th>الشركة</th><th>الرابط</th><th>الحالة</th><th>ينتهي</th><th>الموظفين</th><th>آخر بصمة</th><th>السعر</th><th>التواصل</th><th></th></tr>' + rows.map((c) => {
     const dl = c.days_left;
-    const left = c.expires_at ? `${c.expires_at}<br><span class="${dl < 0 ? 'late' : dl <= 7 ? 'soon' : 'muted'}">${dl < 0 ? `منتهي من ${-dl} يوم` : dl === 0 ? 'ينتهي اليوم' : `باقي ${dl} يوم`}</span>` : 'بدون انتهاء';
+    const left = c.expires_at ? `${c.expires_at}<br><span class="${dl < 0 ? 'late' : dl <= 7 ? 'soon' : 'muted'}">${dl < 0 ? `منتهٍ منذ ${-dl} يوم` : dl === 0 ? 'ينتهي اليوم' : `باقي ${dl} يوم`}</span>` : 'دون انتهاء';
     return `<tr><td><b>${esc(c.name)}</b>${c.company_name && c.company_name !== c.name ? `<br><span class="muted">${esc(c.company_name)}</span>` : ''}${c.notes ? `<br><span class="muted">${esc(c.notes)}</span>` : ''}</td>
       <td dir="ltr"><a href="/${c.slug}/" target="_blank">/${esc(c.slug)}/</a></td>
       <td><span class="badge b-${c.status}">${STATUS[c.status]}</span><br><span class="muted">${c.trial ? 'تجربة مجانية' : esc(c.plan_name || '')}${c.self_signup ? ' · سجّل بنفسه' : ''}</span></td><td>${left}</td>
@@ -160,9 +161,9 @@ async function load() {
         <button class="secondary small-btn" onclick="edit('${c.slug}')">تعديل</button>
         <button class="secondary small-btn" onclick="toggle('${c.slug}', ${c.active ? 0 : 1})">${c.active ? 'إيقاف' : 'تفعيل'}</button><br>
         <button class="secondary small-btn" onclick="support('${c.slug}')">دخول كمدير</button>
-        <button class="secondary small-btn" onclick="resetPw('${c.slug}')">باسورد جديد</button>
+        <button class="secondary small-btn" onclick="resetPw('${c.slug}')">كلمة مرور جديدة</button>
         ${c.active ? '' : `<button class="secondary small-btn" style="color:var(--red)" onclick="del('${c.slug}')">حذف</button>`}</td></tr>`;
-  }).join('') : '<tr><td>ما كو شركات بعد. اضغط «إضافة شركة».</td></tr>';
+  }).join('') : '<tr><td>لا توجد شركات بعد. اضغط «إضافة شركة».</td></tr>';
   const log = await api('/super/api/log');
   $('logTable').innerHTML = log.length ? '<tr><th>الوقت</th><th>الشركة</th><th>العملية</th></tr>' + log.map((l) =>
     `<tr><td dir="ltr">${new Date(l.at.replace(' ', 'T') + 'Z').toLocaleString('en-GB', { dateStyle: 'short', timeStyle: 'short' })}</td><td dir="ltr">${esc(l.slug)}</td><td>${esc(l.what)}</td></tr>`).join('') : '<tr><td>فارغ</td></tr>';
@@ -182,7 +183,7 @@ $('addBtn').onclick = () => openDlg(null);
 $('fCancel').onclick = () => $('dlg').close();
 window.edit = (slug) => openDlg(rows.find((c) => c.slug === slug));
 function showWelcome(c, pass) {
-  const t = `أهلاً بيكم ب${settings.product_name || 'البرنامج'} 👋\nشركة: ${c.name}\n\nرابط الموظفين (يفتحوه من التلفون ويضيفوه للشاشة الرئيسية):\n${linkOf(c.slug)}\n\nلوحة المدير:\n${linkOf(c.slug)}admin.html\nاسم المستخدم: اتركه فارغ\nالباسورد: ${pass}\n\nأول خطوة: من الإعدادات حدد موقع الشركة وأضف الدوامات، وبعدين ضيف الموظفين.`;
+  const t = `أهلاً بكم في ${settings.product_name || 'البرنامج'} 👋\nشركة: ${c.name}\n\nرابط الموظفين (يفتحونه من الهاتف ويضيفونه إلى الشاشة الرئيسية):\n${linkOf(c.slug)}\n\nلوحة المدير:\n${linkOf(c.slug)}admin.html\nاسم المستخدم: اتركه فارغاً\nكلمة المرور: ${pass}\n\nالخطوة الأولى: من الإعدادات حدّد موقع الشركة وأضف الدوامات، ثم أضف الموظفين.`;
   $('wText').value = t;
   const wa = (c.phone || '').replace(/[^0-9]/g, '').replace(/^0/, '964');
   $('wWa').href = `https://wa.me/${wa}?text=${encodeURIComponent(t)}`;
@@ -204,21 +205,21 @@ $('fSave').onclick = async () => {
 window.extend = async (slug, m) => {
   const c = rows.find((x) => x.slug === slug);
   if (!confirm(`تجديد اشتراك ${c.name} ${m === 12 ? 'سنة' : 'شهر'}؟`)) return;
-  try { const d = await api('/super/api/companies/' + slug, { method: 'PUT', body: JSON.stringify({ extend_months: m, active: 1 }) }); load(); alert('الاشتراك صار لحد ' + d.expires_at); } catch (e) { alert(e.message); }
+  try { const d = await api('/super/api/companies/' + slug, { method: 'PUT', body: JSON.stringify({ extend_months: m, active: 1 }) }); load(); alert('أصبح الاشتراك حتى ' + d.expires_at); } catch (e) { alert(e.message); }
 };
 window.toggle = async (slug, active) => {
   const c = rows.find((x) => x.slug === slug);
-  if (!active && !confirm(`توقف ${c.name}؟ موظفينهم ما يكدرون يبصمون لحد ما تفعّلها. البيانات تبقى محفوظة.`)) return;
+  if (!active && !confirm(`توقف ${c.name}؟ لن يتمكن موظفوها من التسجيل حتى تعيد تفعيلها. تبقى البيانات محفوظة.`)) return;
   try { await api('/super/api/companies/' + slug, { method: 'PUT', body: JSON.stringify({ active }) }); load(); } catch (e) { alert(e.message); }
 };
 window.support = async (slug) => { try { const d = await api(`/super/api/companies/${slug}/support-login`, { method: 'POST' }); window.open(d.url, '_blank'); } catch (e) { alert(e.message); } };
 window.resetPw = async (slug) => {
   const c = rows.find((x) => x.slug === slug);
-  if (!confirm(`تسوي باسورد جديد لمدير ${c.name}؟ الباسورد القديم يبطل.`)) return;
+  if (!confirm(`إنشاء كلمة مرور جديدة لمدير ${c.name}؟ ستبطل كلمة المرور القديمة.`)) return;
   try { const d = await api('/super/api/companies/' + slug, { method: 'PUT', body: JSON.stringify({ reset_password: true }) }); showWelcome(c, d.admin_password); } catch (e) { alert(e.message); }
 };
 window.del = async (slug) => {
-  const v = prompt(`حذف الشركة نهائياً من القائمة؟ ملفها ينحفظ بمجلد deleted بالسيرفر.\nاكتب رمز الشركة (${slug}) حتى نتأكد:`);
+  const v = prompt(`حذف الشركة نهائياً من القائمة؟ يُحفظ ملفها في مجلد deleted على الخادم.\nاكتب رمز الشركة (${slug}) للتأكيد:`);
   if (v === null) return;
   try { await api('/super/api/companies/' + slug, { method: 'DELETE', body: JSON.stringify({ confirm: v.trim() }) }); load(); } catch (e) { alert(e.message); }
 };
@@ -228,7 +229,7 @@ $('pSave').onclick = async () => {
   catch (e) { msg('pMsg', e.message, false); }
 };
 $('pPw').onclick = async () => {
-  try { await api('/super/api/settings', { method: 'PUT', body: JSON.stringify({ old_password: $('pOld').value, new_password: $('pNew').value }) }); msg('pMsg', 'تم تغيير الباسورد', true); $('pOld').value = $('pNew').value = ''; }
+  try { await api('/super/api/settings', { method: 'PUT', body: JSON.stringify({ old_password: $('pOld').value, new_password: $('pNew').value }) }); msg('pMsg', 'تم تغيير كلمة المرور', true); $('pOld').value = $('pNew').value = ''; }
   catch (e) { msg('pMsg', e.message, false); }
 };
 // ----- الباقات -----
@@ -236,10 +237,10 @@ let plans = [], editPlan = null, planSlug = null;
 const dur = (m) => (m === 1 ? 'شهر' : m === 12 ? 'سنة' : m + ' أشهر');
 async function loadPlans() {
   plans = await api('/super/api/plans');
-  $('planTable').innerHTML = plans.length ? '<tr><th>الباقة</th><th>الموظفين</th><th>المدة</th><th>السعر</th><th>تطلع للزبائن</th><th>الشركات عليها</th><th></th></tr>' + plans.map((p) =>
+  $('planTable').innerHTML = plans.length ? '<tr><th>الباقة</th><th>الموظفين</th><th>المدة</th><th>السعر</th><th>تظهر للعملاء</th><th>الشركات عليها</th><th></th></tr>' + plans.map((p) =>
     `<tr><td><b>${esc(p.name)}</b></td><td>${p.max_employees || 'مفتوح'}</td><td>${dur(p.months)}</td><td>${money(p.price)}</td><td>${p.active ? 'نعم' : 'لا'}</td><td>${p.companies}</td>
      <td><button class="secondary small-btn" onclick="editPlanRow(${p.id})">تعديل</button> <button class="secondary small-btn" onclick="delPlan(${p.id})">حذف</button></td></tr>`).join('')
-    : '<tr><td>ما كو باقات بعد. ضيف باقاتك تحت (مثلاً: 10 موظفين شهري، 25 موظف شهري، 50 موظف سنوي).</td></tr>';
+    : '<tr><td>لا توجد باقات بعد. أضف باقاتك أدناه (مثلاً: 10 موظفين شهرياً، 25 موظفاً شهرياً، 50 موظفاً سنوياً).</td></tr>';
 }
 function resetPlanForm() { editPlan = null; $('plName').value = ''; $('plPrice').value = ''; $('plSave').textContent = 'إضافة باقة'; $('plCancel').classList.add('hidden'); }
 window.editPlanRow = (id) => {
@@ -255,19 +256,19 @@ $('plSave').onclick = async () => {
     msg('plMsg', 'تم الحفظ', true); resetPlanForm(); loadPlans();
   } catch (e) { msg('plMsg', e.message, false); }
 };
-window.delPlan = async (id) => { if (!confirm('حذف الباقة؟ الشركات اللي عليها تبقى على حدودها الحالية.')) return; await api('/super/api/plans/' + id, { method: 'DELETE' }); loadPlans(); };
+window.delPlan = async (id) => { if (!confirm('حذف الباقة؟ تبقى الشركات المشتركة فيها على حدودها الحالية.')) return; await api('/super/api/plans/' + id, { method: 'DELETE' }); loadPlans(); };
 window.activatePlan = async (slug) => {
   if (!plans.length) await loadPlans();
-  if (!plans.length) return alert('ضيف باقة أول من قسم الباقات.');
+  if (!plans.length) return alert('أضف باقة أولاً من قسم الباقات.');
   const c = rows.find((x) => x.slug === slug); planSlug = slug;
   $('pdTitle').textContent = 'تفعيل باقة: ' + c.name;
   $('pdPlan').innerHTML = plans.map((p) => `<option value="${p.id}">${esc(p.name)} · ${p.max_employees || 'مفتوح'} موظف · ${dur(p.months)} · ${money(p.price)}</option>`).join('');
-  $('pdNote').textContent = c.trial || c.status !== 'active' ? 'المدة تبدي من اليوم.' : `المدة تنضاف لنهاية الاشتراك الحالي (${c.expires_at || 'بدون انتهاء'}).`;
+  $('pdNote').textContent = c.trial || c.status !== 'active' ? 'تبدأ المدة من اليوم.' : `تُضاف المدة إلى نهاية الاشتراك الحالي (${c.expires_at || 'دون انتهاء'}).`;
   $('pdMsg').className = 'msg'; $('planDlg').showModal();
 };
 $('pdSave').onclick = async () => {
   try { const d = await api('/super/api/companies/' + planSlug, { method: 'PUT', body: JSON.stringify({ plan_id: $('pdPlan').value }) });
-    $('planDlg').close(); load(); alert('تم التفعيل. الاشتراك لحد ' + d.expires_at); }
+    $('planDlg').close(); load(); alert('تم التفعيل. الاشتراك حتى ' + d.expires_at); }
   catch (e) { msg('pdMsg', e.message, false); }
 };
 // ----- الدفعات -----
@@ -277,24 +278,24 @@ async function loadPayments() {
   const pending = ps.filter((p) => p.status === 'pending').length;
   $('payCnt').textContent = pending ? `(${pending})` : '';
   $('payCard').style.borderColor = pending ? 'var(--primary)' : 'transparent';
-  $('payTable').innerHTML = ps.length ? '<tr><th>التاريخ</th><th>الشركة</th><th>الباقة</th><th>المبلغ</th><th>الطريقة / رقم العملية</th><th>الوصل</th><th></th></tr>' + ps.slice(0, 30).map((p) => `<tr>
+  $('payTable').innerHTML = ps.length ? '<tr><th>التاريخ</th><th>الشركة</th><th>الباقة</th><th>المبلغ</th><th>الطريقة / رقم العملية</th><th>الإيصال</th><th></th></tr>' + ps.slice(0, 30).map((p) => `<tr>
     <td>${esc(p.created_at.slice(0, 16))}</td><td><b>${esc(p.company_name)}</b><div class="muted" dir="ltr">${esc(p.slug)}</div></td><td>${esc(p.plan_name)}</td><td>${money(p.amount)}</td>
     <td>${esc(p.method)}${p.reference ? '<div dir="ltr">' + esc(p.reference) + '</div>' : ''}</td>
-    <td>${p.has_receipt ? `<button class="secondary small-btn" onclick="receipt(${p.id})">شوف الوصل</button>` : '—'}</td>
+    <td>${p.has_receipt ? `<button class="secondary small-btn" onclick="receipt(${p.id})">عرض الإيصال</button>` : '—'}</td>
     <td>${p.status === 'pending' ? `<button class="small-btn" onclick="payDecide(${p.id}, 'approve')">تأكيد وتفعيل</button> <button class="secondary small-btn" onclick="payDecide(${p.id}, 'reject')">رفض</button>` : PST[p.status] + (p.reply ? ' · ' + esc(p.reply) : '')}</td></tr>`).join('')
-    : '<tr><td class="muted">ماكو دفعات بعد.</td></tr>';
+    : '<tr><td class="muted">لا توجد دفعات بعد.</td></tr>';
 }
 window.receipt = async (id) => {
   const r = await fetch(`/super/api/payments/${id}/receipt`, { headers: { Authorization: 'Bearer ' + store.get('super_token') } });
-  if (!r.ok) return alert('ماكو وصل');
+  if (!r.ok) return alert('لا يوجد إيصال');
   window.open(URL.createObjectURL(await r.blob()), '_blank');
 };
 window.payDecide = async (id, decision) => {
   let reply = '';
-  if (decision === 'reject') { reply = prompt('سبب الرفض (يطلع للشركة):', 'ما وصلتنا الحوالة'); if (reply === null) return; }
-  else if (!confirm('متأكد الفلوس وصلتك؟ الباقة راح تتفعّل هسة.')) return;
+  if (decision === 'reject') { reply = prompt('سبب الرفض (يظهر للشركة):', 'لم تصلنا الحوالة'); if (reply === null) return; }
+  else if (!confirm('هل استلمت المبلغ فعلاً؟ ستُفعَّل الباقة الآن.')) return;
   try { const d = await api('/super/api/payments/' + id, { method: 'POST', body: JSON.stringify({ decision, reply }) });
-    if (d.expires_at) alert('تم التفعيل. الاشتراك لحد ' + d.expires_at); loadPayments(); load(); }
+    if (d.expires_at) alert('تم التفعيل. الاشتراك حتى ' + d.expires_at); loadPayments(); load(); }
   catch (e) { alert(e.message); }
 };
 async function start() {
@@ -302,7 +303,7 @@ async function start() {
   $('pName').value = settings.product_name; $('pPhone').value = settings.support_phone;
   $('pSignup').checked = settings.signup_enabled; $('pTrialDays').value = settings.trial_days; $('pTrialEmps').value = settings.trial_employees; $('pPay').value = settings.pay_info || '';
   loadPlans().catch(() => {}); loadPayments().catch(() => {});
-  $('loginBox').classList.add('hidden'); $('app').classList.remove('hidden'); $('logout').classList.remove('hidden');
+  document.body.classList.remove('logged-out'); $('loginBox').classList.add('hidden'); $('app').classList.remove('hidden'); $('logout').classList.remove('hidden');
   load().catch((e) => alert(e.message));
 }
 if (store.get('super_token')) start();

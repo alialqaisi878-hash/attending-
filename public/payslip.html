@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>فورمة الراتب</title>
+<title>كشف الراتب</title>
 <style>
   @page { size: A4; margin: 12mm; }
   * { box-sizing: border-box; }
@@ -29,13 +29,13 @@
 </head>
 <body>
 <div class="bar"><button onclick="print()">🖨️ طباعة</button></div>
-<div class="sheet" id="sheet">جاري التحميل...</div>
+<div class="sheet" id="sheet">جارٍ التحميل...</div>
 <script src="common.js"></script>
 <script>
 const q = new URLSearchParams(location.search);
 const isMe = q.get('me') === '1';
 const tokenKey = isMe ? 'emp_token' : 'admin_token';
-const api = makeApi(tokenKey, () => { $('sheet').textContent = 'سجّل دخول أولاً ثم افتح الفورمة من جديد.'; });
+const api = makeApi(tokenKey, () => { $('sheet').textContent = 'سجّل الدخول أولاً ثم افتح الكشف من جديد.'; });
 const MONTHS = ['كانون الثاني', 'شباط', 'آذار', 'نيسان', 'أيار', 'حزيران', 'تموز', 'آب', 'أيلول', 'تشرين الأول', 'تشرين الثاني', 'كانون الأول'];
 const DAYS = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
 
@@ -46,7 +46,7 @@ const DAYS = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربع�
     const d = await api(url);
     const e = d.employee, s = d.summary;
     const [y, m] = d.month.split('-').map(Number);
-    document.title = `فورمة راتب - ${e.name} - ${d.month}`;
+    document.title = `كشف راتب - ${e.name} - ${d.month}`;
     $('sheet').innerHTML = `
       <div class="top">
         <div style="display:flex;gap:12px;align-items:center">${info.has_logo ? '<img src="' + BASE + 'logo" style="max-height:60px;max-width:120px" alt="">' : ''}<div><h1>${esc(d.company_name)}</h1><h2>كشف راتب وحضور شهر ${MONTHS[m - 1]} ${y}</h2></div></div>
@@ -57,12 +57,12 @@ const DAYS = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربع�
         <div><span>العنوان الوظيفي</span><b>${esc(e.job_title) || '—'}</b></div>
         <div><span>القسم</span><b>${esc(e.department) || '—'}</b></div>
         <div><span>وقت الدوام</span><b dir="ltr">${e.shift_start} - ${e.shift_end}</b></div>
-        <div><span>يبدي الأوفر تايم من</span><b>${e.overtime_after} (${money(s.overtime_hour_rate)} للساعة)</b></div>
+        <div><span>يبدأ العمل الإضافي من</span><b>${e.overtime_after} (${money(s.overtime_hour_rate)} للساعة)</b></div>
         <div><span>الفترة</span><b>${d.from} إلى ${d.to}</b></div>
       </div>
 
       <h3>ملخص الحضور</h3>
-      <table><tr><th>أيام الحضور</th><th>أيام التأخير</th><th>دقائق التأخير</th><th>أيام الغياب</th><th>إجازة مدفوعة</th><th>إجازة بدون راتب</th><th>ساعات العمل</th><th>ساعات الأوفر تايم</th><th>رصيد الإجازات الباقي</th></tr>
+      <table><tr><th>أيام الحضور</th><th>أيام التأخير</th><th>دقائق التأخير</th><th>أيام الغياب</th><th>إجازة مدفوعة</th><th>إجازة بدون راتب</th><th>ساعات العمل</th><th>ساعات العمل الإضافي</th><th>رصيد الإجازات المتبقي</th></tr>
       <tr><td>${s.present_days}</td><td>${s.late_days}</td><td>${s.late_minutes}</td><td>${s.absent_days}</td><td>${s.paid_leave_days}</td><td>${s.unpaid_leave_days}</td><td>${hrs(s.worked_minutes)}</td><td>${hrs(s.overtime_minutes)}</td><td>${s.leave_balance ?? '—'} يوم</td></tr></table>
 
       <h3>تفاصيل الراتب</h3>
@@ -71,7 +71,7 @@ const DAYS = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربع�
         <tr><td>أجر اليوم (الراتب ÷ ${s.month_days})</td><td>${money(s.daily_rate)}</td></tr>
         <tr><td>أجر أيام الحضور (${s.present_days + s.paid_leave_days} يوم مع الإجازة المدفوعة)</td><td>${money(s.attendance_pay)}</td></tr>
         <tr><td>خصم التأخير (${s.late_minutes} د - مسموح ${s.late_allowance} د = ${s.late_after_allowance} د × ${money(s.late_hour_rate)} للساعة)</td><td>- ${money(s.late_deduction)}</td></tr>
-        <tr><td>أجر الأوفر تايم (${hrs(s.overtime_minutes)} × ${money(s.overtime_hour_rate)} للساعة)</td><td>+ ${money(s.overtime_pay)}</td></tr>
+        <tr><td>أجر العمل الإضافي (${hrs(s.overtime_minutes)} × ${money(s.overtime_hour_rate)} للساعة)</td><td>+ ${money(s.overtime_pay)}</td></tr>
         <tr><td>مكافأة</td><td>+ ${money(s.bonus)}</td></tr>
         <tr><td>إجمالي الراتب</td><td>${money(s.gross_salary)}</td></tr>
         <tr><td>سلفة${s.adjustment_note ? ' (' + esc(s.adjustment_note) + ')' : ''}</td><td>- ${money(s.advance)}</td></tr>
@@ -79,13 +79,13 @@ const DAYS = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربع�
       </table>
 
       <h3>السجل اليومي</h3>
-      <table><tr><th>التاريخ</th><th>اليوم</th><th>الحضور</th><th>الانصراف</th><th>الحالة</th><th>التأخير</th><th>ساعات العمل</th><th>أوفر تايم</th></tr>
+      <table><tr><th>التاريخ</th><th>اليوم</th><th>الحضور</th><th>الانصراف</th><th>الحالة</th><th>التأخير</th><th>ساعات العمل</th><th>العمل الإضافي</th></tr>
       ${d.days.map((r) => `<tr class="${r.status === 'عطلة' ? 'wk' : ''}"><td>${r.work_date.slice(5)}</td><td>${DAYS[new Date(r.work_date + 'T00:00:00Z').getUTCDay()]}</td>
         <td>${t5(r.check_in)}${r.in_offline ? '*' : ''}</td><td>${t5(r.check_out)}${r.out_offline ? '*' : ''}</td><td>${r.status}${r.leave_note ? ' (' + esc(r.leave_note) + ')' : ''}</td>
         <td>${r.late_minutes ? r.late_minutes + ' د' : ''}</td><td>${r.worked_minutes != null ? hrs(r.worked_minutes) : ''}</td><td>${r.overtime_minutes ? hrs(r.overtime_minutes) : ''}</td></tr>`).join('')}
       </table>
 
-      ${d.days.some((r) => r.in_offline || r.out_offline) ? '<p style="font-size:11px;margin:6px 0 0">* بصمة سُجّلت بدون نت وارتفعت لاحقاً.</p>' : ''}
+      ${d.days.some((r) => r.in_offline || r.out_offline) ? '<p style="font-size:11px;margin:6px 0 0">* بصمة سُجّلت دون اتصال ورُفعت لاحقاً.</p>' : ''}
       <p style="font-size:12px;margin-top:14px">أقر أنا الموقّع أدناه باستلامي صافي راتبي المذكور أعلاه وصحة بيانات الحضور.</p>
       <div class="sign"><div>توقيع الموظف</div><div>المحاسب</div><div>المدير</div></div>`;
   } catch (e) { $('sheet').textContent = e.message; }

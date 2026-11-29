@@ -51,13 +51,13 @@
     </svg>
   </div>
   <h1 id="pname">بصمة</h1>
-  <p>حضورك <span class="rot" id="rot">من تلفونك</span></p>
+  <p>حضورك <span class="rot" id="rot">من هاتفك</span></p>
   <svg class="waves" viewBox="0 0 1440 120" preserveAspectRatio="none"><path d="M0,64 C240,120 480,0 720,40 C960,80 1200,120 1440,56 L1440,120 L0,120 Z"></path></svg>
 </section>
 <div class="wrap">
   <div class="panel" id="joinBox">
     <h3>دخول شركتي</h3>
-    <button class="btn grad" id="scanBtn">📷 صوّر QR الشركة</button>
+    <button class="btn grad" id="scanBtn">📷 امسح رمز QR الشركة</button>
     <div class="or" id="orLine">أو اكتب رمز الشركة</div>
     <div class="joinrow"><input id="code" dir="ltr" autocapitalize="off" autocomplete="off" placeholder="company"><button class="btn" id="goBtn">دخول</button></div>
     <div class="msg" id="joinMsg"></div>
@@ -69,15 +69,15 @@
     <div id="signupBox" class="hidden">
       <div class="field"><label for="suName">اسم الشركة</label><input id="suName"></div>
       <div class="field"><label for="suContact">اسمك</label><input id="suContact"></div>
-      <div class="field"><label for="suPhone">رقم التلفون (واتساب)</label><input id="suPhone" dir="ltr" inputmode="tel" placeholder="07xxxxxxxxx"></div>
-      <div class="field"><label for="suPass">باسورد المدير (8 أحرف أو أكثر)</label><input id="suPass" type="password" dir="ltr" autocomplete="new-password"></div>
+      <div class="field"><label for="suPhone">رقم الهاتف (واتساب)</label><input id="suPhone" dir="ltr" inputmode="tel" placeholder="07xxxxxxxxx"></div>
+      <div class="field"><label for="suPass">كلمة مرور المدير (8 أحرف على الأقل)</label><input id="suPass" type="password" dir="ltr" autocomplete="new-password"></div>
       <button class="btn grad" style="margin-top:16px" id="suBtn">ابدأ التجربة</button>
       <div class="msg" id="suMsg"></div>
     </div>
   </div>
   <div class="panel">
-    <h3>جرّبه قبل ما تسجّل</h3>
-    <p class="lead">شركة تجريبية فيها موظفين وبصمات ورواتب حقيقية الشكل.</p>
+    <h3>جرّبه قبل التسجيل</h3>
+    <p class="lead">شركة تجريبية فيها موظفون وبصمات ورواتب تحاكي الواقع.</p>
     <div class="demos"><button class="demo" id="demoEmp"><span>📱</span>كموظف</button><button class="demo" id="demoAdmin"><span>👀</span>كمدير</button></div>
   </div>
 </div>
@@ -93,7 +93,7 @@ if (localStorage.getItem('app_company') && !q.get('change')) location.replace('i
 
 fetch(S + '/api/product').then((r) => r.json()).then((p) => { $('pname').textContent = p.product_name; }).catch(() => {});
 fetch(S + '/api/plans').then((r) => r.json()).then((d) => {
-  $('trialNote').textContent = `تجربة مجانية ${d.trial_days} يوم على ${d.trial_employees === 1 ? 'موظف واحد' : d.trial_employees + ' موظفين'}، بدون أي دفع.`;
+  $('trialNote').textContent = `تجربة مجانية ${d.trial_days} يوم على ${d.trial_employees === 1 ? 'موظف واحد' : d.trial_employees + ' موظفين'}، دون أي دفع.`;
 }).catch(() => {});
 
 async function join(raw) {
@@ -104,17 +104,17 @@ async function join(raw) {
   if (!slug) return msg('joinMsg', 'اكتب رمز الشركة', false);
   try {
     const r = await fetch(S + '/api/company/' + encodeURIComponent(slug));
-    if (!r.ok) return msg('joinMsg', 'رمز الشركة غير موجود. تأكد منه ويا المدير.', false);
+    if (!r.ok) return msg('joinMsg', 'رمز الشركة غير موجود. تأكّد منه لدى المدير.', false);
     setCompany(slug); location.replace('index.html');
-  } catch (e) { msg('joinMsg', 'ماكو اتصال بالإنترنت. أول دخول يحتاج نت.', false); }
+  } catch (e) { msg('joinMsg', 'لا يوجد اتصال بالإنترنت. يحتاج الدخول الأول إلى اتصال.', false); }
 }
 $('goBtn').onclick = () => join($('code').value);
 $('code').onkeydown = (e) => { if (e.key === 'Enter') join($('code').value); };
 const scanner = () => window.Capacitor?.Plugins?.CapacitorBarcodeScanner;
 if (!scanner()) { $('scanBtn').classList.add('hidden'); $('orLine').classList.add('hidden'); }
 $('scanBtn').onclick = async () => {
-  try { const r = await scanner().scanBarcode({ hint: 0, scanInstructions: 'صوّر QR الشركة من لوحة المدير' }); if (r?.ScanResult) join(r.ScanResult); }
-  catch (e) { msg('joinMsg', 'ما انقرأ الكود. اكتب رمز الشركة بدلاً منه.', false); }
+  try { const r = await scanner().scanBarcode({ hint: 0, scanInstructions: 'امسح رمز QR الشركة من لوحة المدير' }); if (r?.ScanResult) join(r.ScanResult); }
+  catch (e) { msg('joinMsg', 'تعذّرت قراءة الرمز. اكتب رمز الشركة بدلاً منه.', false); }
 };
 $('showSignup').onclick = () => { $('signupBox').classList.remove('hidden'); $('showSignup').classList.add('hidden'); };
 $('suBtn').onclick = async () => {
@@ -124,20 +124,20 @@ $('suBtn').onclick = async () => {
       body: JSON.stringify({ company_name: $('suName').value, contact_name: $('suContact').value, phone: $('suPhone').value, password: $('suPass').value }) });
     const d = await r.json(); if (!r.ok) throw new Error(d.error || 'خطأ');
     setCompany(d.slug); location.replace('admin.html#support=' + d.token);
-  } catch (e) { msg('suMsg', e.message === 'Failed to fetch' ? 'ماكو اتصال بالإنترنت' : e.message, false); $('suBtn').disabled = false; }
+  } catch (e) { msg('suMsg', e.message === 'Failed to fetch' ? 'لا يوجد اتصال بالإنترنت' : e.message, false); $('suBtn').disabled = false; }
 };
 async function demo(as) {
   try {
     const d = await (await fetch(S + '/api/demo', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ as }) })).json();
     setCompany(d.slug); location.replace(as === 'employee' ? 'index.html#emp=' + d.token : 'admin.html#support=' + d.token);
-  } catch (e) { msg('joinMsg', 'ماكو اتصال بالإنترنت', false); }
+  } catch (e) { msg('joinMsg', 'لا يوجد اتصال بالإنترنت', false); }
 }
 // سماء حسب الوقت + نجوم + كلمات تتبدل
 (() => {
   const h = new Date().getHours();
   $('sky').className = 'sky intro ' + (h < 5 || h >= 19 ? 'night' : h < 8 ? 'dawn' : h < 17 ? 'day' : 'dusk');
   $('stars').innerHTML = Array.from({ length: 24 }, () => `<i style="top:${Math.random() * 70}%;left:${Math.random() * 100}%;animation-delay:${Math.random() * 3}s"></i>`).join('');
-  const words = ['من تلفونك', 'بمكان العمل', 'حتى بدون نت', 'وراتبك قدامك'];
+  const words = ['من هاتفك', 'في مكان العمل', 'حتى دون إنترنت', 'وراتبك أمامك'];
   let i = 0;
   if (!matchMedia('(prefers-reduced-motion: reduce)').matches) setInterval(() => {
     const r = $('rot'); r.classList.add('out');

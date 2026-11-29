@@ -254,7 +254,7 @@ test('each punch is sent to the webhook, and a broken webhook never blocks a pun
     assert.ok((await post('/acme/api/punch', { action: 'in' }, token)).ok);
     await new Promise((r) => setTimeout(r, 300));
     const p = got.pop();
-    assert.equal(p.employee_name, 'ويب هوك'); assert.equal(p.action, 'in'); assert.match(p.time, /^\d\d:\d\d$/); assert.match(p.text, /ويب هوك بصم حضور/);
+    assert.equal(p.employee_name, 'ويب هوك'); assert.equal(p.action, 'in'); assert.match(p.time, /^\d\d:\d\d$/); assert.match(p.text, /ويب هوك سجّل حضوره/);
     // n8n down: punch still saved
     assert.ok((await put('/acme/api/admin/settings', { webhook_url: 'http://localhost:1/nothing' }, adminToken)).ok);
     assert.ok((await post('/acme/api/punch', { action: 'out' }, token)).ok);

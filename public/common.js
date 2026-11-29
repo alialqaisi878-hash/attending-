@@ -5,7 +5,7 @@ const IS_APP = !!window.HUDOOR_SERVER;
 const SLUG = IS_APP ? (localStorage.getItem('app_company') || '') : (location.pathname.split('/')[1] || '');
 const BASE = IS_APP ? `${window.HUDOOR_SERVER}/${SLUG}/` : '';
 if (IS_APP && !SLUG && !/start\.html$/.test(location.pathname)) location.replace('start.html');
-// صفحة ثانية (مثل فورمة الراتب): بالتطبيق تنفتح بنفس الشاشة
+// صفحة ثانية (مثل كشف الراتب): بالتطبيق تنفتح بنفس الشاشة
 function openPage(u) { if (IS_APP) location.href = u; else window.open(u, '_blank'); }
 let APP_TZ = 'Asia/Baghdad', CUR = 'د.ع';
 const $ = (id) => document.getElementById(id);
@@ -34,7 +34,7 @@ function deviceId() {
 function makeApi(tokenKey, onUnauthorized) {
   return async (url, opts = {}) => {
     const r = await fetch(BASE + url, { ...opts, headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + store.get(tokenKey), 'X-Device-Id': deviceId() } });
-    if (r.status === 401 && !url.endsWith('/login')) { onUnauthorized(); throw new Error('سجّل دخول من جديد'); }
+    if (r.status === 401 && !url.endsWith('/login')) { onUnauthorized(); throw new Error('سجّل الدخول من جديد'); }
     const d = await r.json();
     if (!r.ok) throw new Error(d.error || 'خطأ');
     return d;

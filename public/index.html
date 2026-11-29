@@ -115,9 +115,9 @@
       <div class="panel">
         <div class="kv2"><span>الراتب الأساسي</span><b class="num" id="pBase"></b></div>
         <div class="kv2"><span>وقت الدوام</span><b class="num" dir="ltr" id="pShift"></b></div>
-        <div class="kv2"><span>الإضافي يبدي من</span><b class="num" id="pOTAfter"></b></div>
+        <div class="kv2"><span>يبدأ الإضافي من</span><b class="num" id="pOTAfter"></b></div>
         <div class="kv2"><span>رصيد إجازاتي</span><b id="pLeaveBal"></b></div>
-        <button class="btn" style="margin-top:14px" id="printBtn">📄 فورمة راتبي</button>
+        <button class="btn" style="margin-top:14px" id="printBtn">📄 كشف راتبي</button>
       </div>
     </div>
 
@@ -131,7 +131,7 @@
         <h3>طلباتي</h3>
         <div class="req-btns"><button id="rqLeave"><span>🌴</span>طلب إجازة</button><button id="rqAdv"><span>💵</span>طلب سلفة</button></div>
         <div class="req-form hidden" id="rqForm">
-          <div class="two" id="rqDates"><div class="field"><label for="rqFrom">من يوم</label><input type="date" id="rqFrom"></div><div class="field"><label for="rqTo">لحد يوم</label><input type="date" id="rqTo"></div></div>
+          <div class="two" id="rqDates"><div class="field"><label for="rqFrom">من يوم</label><input type="date" id="rqFrom"></div><div class="field"><label for="rqTo">إلى يوم</label><input type="date" id="rqTo"></div></div>
           <div class="field hidden" id="rqAmtF"><label for="rqAmt">المبلغ (<span class="cur"></span>)</label><input id="rqAmt" inputmode="numeric" dir="ltr" placeholder="100,000"></div>
           <div class="field"><label for="rqNote">السبب أو ملاحظة (اختياري)</label><textarea id="rqNote" rows="2"></textarea></div>
           <button class="btn" style="margin-top:12px" id="rqSend">إرسال للمدير</button>
@@ -187,7 +187,7 @@ function tick() {
   const h = Math.floor(nowMin() / 60);
   const phase = h >= 5 && h < 8 ? 'dawn' : h >= 8 && h < 17 ? 'day' : h >= 17 && h < 19 ? 'dusk' : 'night';
   $('sky').className = 'sky ' + phase;
-  $('greet').textContent = h >= 4 && h < 12 ? 'صباح الخير ☀️' : h < 17 ? 'نهارك سعيد 🌤️' : 'مساء الخير 🌙';
+  $('greet').textContent = h >= 4 && h < 12 ? 'صباح الخير ☀️' : h < 17 ? 'طاب يومك 🌤️' : 'مساء الخير 🌙';
   if (me) drawTimeline();
 }
 tick(); setInterval(tick, 15000);
@@ -233,7 +233,7 @@ $('loginBtn').onclick = async () => {
 $('pass').onkeydown = (e) => { if (e.key === 'Enter') $('loginBtn').click(); };
 $('user').value = store.get('emp_user');
 
-// ----- البصمة بدون نت -----
+// ----- البصمة دون اتصال -----
 const QKEY = 'punch_queue';
 const queue = () => { try { return JSON.parse(store.get(QKEY) || '[]'); } catch (e) { return []; } };
 const saveQueue = (q) => store.set(QKEY, JSON.stringify(q));
@@ -242,7 +242,7 @@ function showOfflineBar() {
   const q = queue(), bar = $('offlineBar');
   if (!q.length && navigator.onLine) { bar.classList.add('hidden'); return; }
   bar.classList.remove('hidden');
-  bar.textContent = (navigator.onLine ? '' : '📵 ماكو نت. ') + (q.length ? `${q.length} ${q.length === 1 ? 'شي محفوظ' : 'أشياء محفوظة'} بالتلفون وراح تصعد وحدها` : 'البصمة تنحفظ بالتلفون وتصعد من يرجع النت');
+  bar.textContent = (navigator.onLine ? '' : '📵 لا يوجد اتصال. ') + (q.length ? `${q.length} ${q.length === 1 ? 'عنصر محفوظ' : 'عناصر محفوظة'} في الهاتف وستُرفع تلقائياً` : 'تُحفظ البصمة في الهاتف وتُرفع عند عودة الاتصال');
 }
 async function syncQueue() {
   if (syncing || !store.get('emp_token')) return;
@@ -257,7 +257,7 @@ async function syncQueue() {
       } catch (e) { break; }
       if (r.status === 401 || r.status >= 500) break;
       const d = await r.json().catch(() => ({}));
-      if (!d.duplicate) toast(r.ok ? '☁️ صعد المحفوظ: ' + d.message : 'شي محفوظ ما انقبل: ' + (d.error || ''), r.ok);
+      if (!d.duplicate) toast(r.ok ? '☁️ رُفع المحفوظ: ' + d.message : 'لم يُقبل عنصر محفوظ: ' + (d.error || ''), r.ok);
       q = queue().filter((x) => x.id !== p.id); saveQueue(q);
     }
   } finally { syncing = false; showOfflineBar(); }
@@ -280,7 +280,7 @@ function paintPunch() {
   const a = nextAction(), fp = $('fp');
   fp.classList.toggle('out', a === 'out'); fp.classList.toggle('done', !a); fp.classList.remove('success');
   fp.style.setProperty('--p', a ? 0 : 1);
-  $('punchLabel').textContent = a === 'in' ? 'اضغط مطوّلاً للحضور' : a === 'out' ? 'اضغط مطوّلاً للانصراف' : 'يومك خلص، عاشت إيدك 👏';
+  $('punchLabel').textContent = a === 'in' ? 'اضغط مطوّلاً للحضور' : a === 'out' ? 'اضغط مطوّلاً للانصراف' : 'انتهى يومك، أحسنت 👏';
   const t = me?.today || {};
   $('todayLine').textContent = [t.check_in ? `حضور ${t5(t.check_in)}` : '', t.check_out ? `انصراف ${t5(t.check_out)}` : '', t.status && !t.check_in ? t.status : ''].filter(Boolean).join(' · ');
 }
@@ -305,7 +305,7 @@ function holdEnd() {
   const fp = $('fp'), from = parseFloat(fp.style.getPropertyValue('--p')) || 0, t0 = performance.now();
   const back = (t) => { const k = Math.min(1, (t - t0) / 250); fp.style.setProperty('--p', from * (1 - k)); if (k < 1) requestAnimationFrame(back); };
   requestAnimationFrame(back);
-  if (from < 0.95) toast('خلّي إصبعك على البصمة لحد ما تتعبى الدائرة', false);
+  if (from < 0.95) toast('أبقِ إصبعك على البصمة حتى تكتمل الدائرة', false);
 }
 $('fp').addEventListener('pointerdown', holdStart);
 ['pointerup', 'pointerleave', 'pointercancel'].forEach((ev) => $('fp').addEventListener(ev, holdEnd));
@@ -331,15 +331,15 @@ async function punch(action) {
   let photo;
   if (me?.require_selfie) {
     photo = await takeSelfie();
-    if (!photo) { $('fp').removeAttribute('disabled'); paintPunch(); toast('البصمة تحتاج سيلفي. حاول مرة ثانية.', false); return; }
+    if (!photo) { $('fp').removeAttribute('disabled'); paintPunch(); toast('تتطلب البصمة صورة شخصية. حاول مرة أخرى.', false); return; }
   }
-  $('todayLine').textContent = '📍 جاري تحديد موقعك...';
+  $('todayLine').textContent = '📍 جارٍ تحديد موقعك...';
   const loc = await getLocation();
   const done = (ok, text) => { $('fp').removeAttribute('disabled'); toast(text, ok); if (ok) { celebrate(); setTimeout(paintPunch, 1600); } else paintPunch(); };
   const queueIt = () => {
     saveQueue([...queue(), { id: at + '-' + Math.random().toString(36).slice(2), action, at, lat: loc.lat, lng: loc.lng, photo }]);
     showOfflineBar();
-    done(true, `📵 ماكو نت. انحفظت بصمة ${action === 'in' ? 'الحضور' : 'الانصراف'} بالتلفون الساعة ${new Date(at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: APP_TZ })}، وراح تصعد وحدها من يرجع النت.`);
+    done(true, `📵 لا يوجد اتصال. حُفظت بصمة ${action === 'in' ? 'الحضور' : 'الانصراف'} في الهاتف الساعة ${new Date(at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: APP_TZ })}، وستُرفع تلقائياً عند عودة الاتصال.`);
   };
   if (!navigator.onLine) return queueIt();
   let r;
@@ -359,7 +359,7 @@ async function punch(action) {
 function takeSelfie() {
   return new Promise((resolve) => {
     const ov = document.createElement('div'); ov.className = 'cam';
-    ov.innerHTML = `<div class="t">سيلفي ويا البصمة 📸</div><div class="s">خلّي وجهك داخل الدائرة واضغط الزر</div>
+    ov.innerHTML = `<div class="t">صورة شخصية مع البصمة 📸</div><div class="s">ضع وجهك داخل الدائرة واضغط الزر</div>
       <div class="frame"><video autoplay playsinline muted></video></div><button class="shoot" aria-label="صوّر"></button><button class="cancel">إلغاء</button>`;
     document.body.appendChild(ov);
     const video = ov.querySelector('video'); let stream = null;
@@ -369,7 +369,7 @@ function takeSelfie() {
     const shot = (src, w, h) => { const c = document.createElement('canvas'), S = 360, k = Math.min(w, h); c.width = c.height = S;
       c.getContext('2d').drawImage(src, (w - k) / 2, (h - k) / 2, k, k, 0, 0, S, S); return c.toDataURL('image/jpeg', 0.72); };
     const fallback = () => { // إذا الكاميرا المباشرة ما اشتغلت: كاميرا التلفون العادية
-      ov.querySelector('.s').textContent = 'اضغط الزر وصوّر وجهك';
+      ov.querySelector('.s').textContent = 'اضغط الزر والتقط صورة لوجهك';
       ov.querySelector('.frame').innerHTML = '<div style="display:grid;place-items:center;height:100%;font-size:64px">🤳</div>';
       const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*'; inp.setAttribute('capture', 'user');
       inp.onchange = () => { const f = inp.files[0]; if (!f) return; const img = new Image(); img.onload = () => finish(shot(img, img.naturalWidth, img.naturalHeight)); img.src = URL.createObjectURL(f); };
@@ -395,7 +395,7 @@ function renderAnn(markRead) {
   const top = list.find((a) => a.id > seen);
   $('annCard').classList.toggle('hidden', !top);
   if (top) {
-    $('annCard').innerHTML = `<div class="ann-top">📢 تعميم من الإدارة <span class="muted2" style="font-weight:500">${fmtWhen(top.created_at)}</span><button class="x" id="annX" aria-label="قريته">×</button></div>
+    $('annCard').innerHTML = `<div class="ann-top">📢 تعميم من الإدارة <span class="muted2" style="font-weight:500">${fmtWhen(top.created_at)}</span><button class="x" id="annX" aria-label="قرأته">×</button></div>
       <b>${esc(top.title)}</b>${top.body ? `<p>${esc(top.body)}</p>` : ''}`;
     $('annX').onclick = () => { store.set('ann_seen', String(top.id)); renderAnn(); haptic(6); };
   }
@@ -412,7 +412,7 @@ async function loadRequests() {
   myReqs = await api('api/me/requests');
   $('rqList').innerHTML = myReqs.map((r) => `<li><span class="ic">${r.kind === 'leave' ? '🌴' : '💵'}</span><div class="grow">
       <b>${r.kind === 'leave' ? `إجازة ${r.days} ${r.days === 1 ? 'يوم' : 'أيام'}` : 'سلفة ' + money(r.amount)}</b>
-      <div class="muted2">${r.kind === 'leave' ? `<span class="num">${r.from_date}</span>${r.to_date !== r.from_date ? ` لحد <span class="num">${r.to_date}</span>` : ''}` : fmtWhen(r.created_at)}${r.note ? ' · ' + esc(r.note) : ''}</div>
+      <div class="muted2">${r.kind === 'leave' ? `<span class="num">${r.from_date}</span>${r.to_date !== r.from_date ? ` إلى <span class="num">${r.to_date}</span>` : ''}` : fmtWhen(r.created_at)}${r.note ? ' · ' + esc(r.note) : ''}</div>
       ${r.reply ? `<div class="reply">💬 ${esc(r.reply)}</div>` : ''}
       ${r.status === 'pending' ? `<button class="linkbtn" data-cancel="${r.id}">إلغاء الطلب</button>` : ''}</div>
       <span class="st ${r.status}">${REQ_ST[r.status] || r.status}</span></li>`).join('');
@@ -450,7 +450,7 @@ $('rqSend').onclick = async () => {
     const body = reqKind === 'leave' ? { kind: 'leave', from: $('rqFrom').value, to: $('rqTo').value, note: $('rqNote').value }
       : { kind: 'advance', amount: Number($('rqAmt').value.replace(/[^0-9]/g, '')), note: $('rqNote').value };
     await api('api/me/requests', { method: 'POST', body: JSON.stringify(body) });
-    $('rqNote').value = $('rqAmt').value = ''; msg('rqMsg', 'انرسل طلبك للمدير ✅ راح يوصلك إشعار بالرد.', true);
+    $('rqNote').value = $('rqAmt').value = ''; msg('rqMsg', 'أُرسل طلبك إلى المدير ✅ سيصلك إشعار بالرد.', true);
     setTimeout(() => { $('rqForm').classList.add('hidden'); reqKind = null; document.querySelectorAll('.req-btns button').forEach((b) => b.classList.remove('on')); }, 2200);
     haptic(30); loadRequests();
   } catch (e) { msg('rqMsg', e.message, false); }
@@ -462,9 +462,9 @@ function distM(a, b, c, d) { const R = 6371000, r = Math.PI / 180, x = Math.sin(
 async function checkLocation() {
   const spots = [...(me?.workplace ? [{ name: 'مكان العمل', ...me.workplace }] : []), ...(me?.sites || [])];
   if (!spots.length) { $('locChip').className = 'loc in'; $('locText').textContent = 'البصمة مفتوحة من أي مكان'; renderVisits(); return; }
-  $('locChip').className = 'loc'; $('locText').textContent = 'نتأكد من موقعك...';
+  $('locChip').className = 'loc'; $('locText').textContent = 'نتحقق من موقعك...';
   const l = await getLocation(); lastLoc = l;
-  if (l.lat == null) { $('locText').textContent = 'اسمح للتطبيق يوصل لموقعك'; $('locChip').className = 'loc far'; renderVisits(); return; }
+  if (l.lat == null) { $('locText').textContent = 'اسمح للتطبيق بالوصول إلى موقعك'; $('locChip').className = 'loc far'; renderVisits(); return; }
   const near = spots.map((x) => ({ ...x, d: Math.round(distM(l.lat, l.lng, x.lat, x.lng)) })).sort((a, b) => a.d - b.d)[0];
   const inside = near.d <= near.radius;
   $('locChip').className = 'loc ' + (inside ? 'in' : 'far');
@@ -492,11 +492,11 @@ function renderVisits() {
   const ov = me.open_visit, list = me.today_visits || [];
   clearInterval(vTimer);
   if (ov) {
-    $('vNow').innerHTML = `<div class="v-open"><div class="v-pulse"></div><div><div class="muted2">أنت هسة بموقع</div><b>${esc(ov.site_name)}</b>
+    $('vNow').innerHTML = `<div class="v-open"><div class="v-pulse"></div><div><div class="muted2">أنت الآن في موقع</div><b>${esc(ov.site_name)}</b>
         <div class="v-timer num" id="vTimer"></div></div></div>
-      <textarea id="vReport" rows="3" placeholder="شنو سويت بالموقع؟ اكتب تقرير قصير..."></textarea>
+      <textarea id="vReport" rows="3" placeholder="ماذا أنجزت في الموقع؟ اكتب تقريراً قصيراً..."></textarea>
       <div class="v-chips">${['صيانة', 'تركيب', 'فحص', 'تسليم مواد', 'متابعة'].map((c) => `<button class="chip" data-c="${c}">${c}</button>`).join('')}</div>
-      <button class="btn v-leave" id="vLeave">طلعت من الموقع</button>`;
+      <button class="btn v-leave" id="vLeave">غادرت الموقع</button>`;
     $('vReport').value = store.get(VDRAFT) || '';
     $('vReport').oninput = () => store.set(VDRAFT, $('vReport').value);
     document.querySelectorAll('.v-chips .chip').forEach((b) => (b.onclick = () => { const t = $('vReport'); t.value = (t.value ? t.value.trim() + ' · ' : '') + b.dataset.c + ' '; t.focus(); store.set(VDRAFT, t.value); haptic(6); }));
@@ -507,20 +507,20 @@ function renderVisits() {
   } else {
     const n = nearestSite(lastLoc);
     const inside = n && n.d <= n.radius;
-    $('vNow').innerHTML = `<div class="v-near ${inside ? 'in' : ''}">${n ? (inside ? `🎯 أنت داخل <b>${esc(n.name)}</b>` : `أقرب موقع: <b>${esc(n.name)}</b> · ${n.d >= 1000 ? (n.d / 1000).toFixed(1) + ' كم' : n.d + ' م'}`) : 'نحدد أقرب موقع...'}</div>
+    $('vNow').innerHTML = `<div class="v-near ${inside ? 'in' : ''}">${n ? (inside ? `🎯 أنت داخل <b>${esc(n.name)}</b>` : `أقرب موقع: <b>${esc(n.name)}</b> · ${n.d >= 1000 ? (n.d / 1000).toFixed(1) + ' كم' : n.d + ' م'}`) : 'نحدّد أقرب موقع...'}</div>
       <button class="btn v-arrive" id="vArrive">وصلت للموقع</button>`;
     $('vArrive').onclick = () => visit('arrive');
   }
   $('vCount').textContent = list.length ? `${list.length} زيارة اليوم` : '';
   $('vList').innerHTML = list.filter((v) => v.left_at).map((v) => `<li><span class="dot"></span><div><b>${esc(v.site_name)}</b>
-    <div class="muted2">من <span class="num">${t5(v.arrived_at)}</span> لحد <span class="num">${t5(v.left_at)}</span> · ${hrs(v.minutes)}${v.arr_offline || v.left_offline ? ' · بدون نت' : ''}</div>
+    <div class="muted2">من <span class="num">${t5(v.arrived_at)}</span> إلى <span class="num">${t5(v.left_at)}</span> · ${hrs(v.minutes)}${v.arr_offline || v.left_offline ? ' · دون اتصال' : ''}</div>
     ${v.report ? `<div class="v-rep">${esc(v.report)}</div>` : ''}</div></li>`).join('');
 }
 async function visit(action) {
   const btn = action === 'arrive' ? $('vArrive') : $('vLeave');
   const report = action === 'leave' ? $('vReport').value.trim() : '';
-  if (action === 'leave' && report.length < 3) { toast('اكتب تقرير قصير عن الشغل قبل ما تطلع', false); $('vReport').focus(); return; }
-  btn.disabled = true; btn.textContent = '📍 نحدد موقعك...';
+  if (action === 'leave' && report.length < 3) { toast('اكتب تقريراً قصيراً عن العمل قبل المغادرة', false); $('vReport').focus(); return; }
+  btn.disabled = true; btn.textContent = '📍 نحدّد موقعك...';
   const at = Date.now(), loc = await getLocation(); lastLoc = loc;
   const n = nearestSite(loc);
   const item = { kind: 'visit', id: at + '-' + Math.random().toString(36).slice(2), action, at, lat: loc.lat, lng: loc.lng, report, site_id: n?.id };
@@ -528,7 +528,7 @@ async function visit(action) {
     if (action === 'arrive') me.open_visit = { site_name: n?.name || 'الموقع', work_date: '', arrived_at: '', _local: at };
     else { (me.today_visits ||= []).push({ ...me.open_visit, left_at: new Date(at).toLocaleTimeString('en-GB', { timeZone: APP_TZ, hour12: false }), arrived_at: me.open_visit.arrived_at || new Date(me.open_visit._local).toLocaleTimeString('en-GB', { timeZone: APP_TZ, hour12: false }), minutes: Math.round((at - (me.open_visit._local || tzTime(me.open_visit.work_date, me.open_visit.arrived_at))) / 60000), report, left_offline: 1 }); me.open_visit = null; store.del(VDRAFT); }
   };
-  const queueIt = () => { saveQueue([...queue(), item]); showOfflineBar(); localApply(); renderVisits(); toast(`📵 ماكو نت. انحفظ ${action === 'arrive' ? 'وصولك' : 'خروجك وتقريرك'} بالتلفون وراح يصعد وحده من يرجع النت.`, true); haptic(30); };
+  const queueIt = () => { saveQueue([...queue(), item]); showOfflineBar(); localApply(); renderVisits(); toast(`📵 لا يوجد اتصال. حُفظ ${action === 'arrive' ? 'وصولك' : 'خروجك وتقريرك'} في الهاتف وسيُرفع تلقائياً عند عودة الاتصال.`, true); haptic(30); };
   if (!navigator.onLine) return queueIt();
   let r;
   try { r = await sendVisit(item, false); } catch (e) { return queueIt(); }
@@ -548,7 +548,7 @@ function drawTimeline() {
   const pct = Math.max(0, Math.min(1, (n - s) / (en - s)));
   $('tlStart').textContent = e.shift_start; $('tlEnd').textContent = e.shift_end;
   const off = me.today?.status === 'عطلة';
-  $('tlMid').textContent = off ? 'اليوم عطلة، استمتع 🌴' : n < s ? `يبدي الدوام بعد ${hrs(s - n)}` : n > en ? 'خلص الدوام' : `باقي ${hrs(en - n)}`;
+  $('tlMid').textContent = off ? 'اليوم عطلة، استمتع 🌴' : n < s ? `يبدأ الدوام بعد ${hrs(s - n)}` : n > en ? 'انتهى الدوام' : `متبقٍ ${hrs(en - n)}`;
   let marks = `<div class="tl-fill" id="tlFill" style="width:${pct * 100}%"></div>`;
   if (off) marks = '<div class="tl-fill" id="tlFill" style="width:0"></div>';
   if (!off && n >= s && n <= en) marks += `<span class="tl-mark now" style="right:${pct * 100}%"></span>`;
@@ -587,7 +587,7 @@ function drawCalendar() {
 }
 function showDay(r, ds) {
   const c = $('dayCard'); c.classList.remove('hidden');
-  if (!r) { c.innerHTML = `<b>${ds}</b><div class="muted2" style="margin-top:6px">بعده ما وصلنا لهذا اليوم.</div>`; return; }
+  if (!r) { c.innerHTML = `<b>${ds}</b><div class="muted2" style="margin-top:6px">لم يحن هذا اليوم بعد.</div>`; return; }
   c.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center"><b>${new Date(ds + 'T00:00:00Z').toLocaleDateString('ar-IQ', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' })}</b><span class="pill ${ST[r.status] || ''}" style="color:inherit">${esc(r.status)}</span></div>
     <div class="kv2"><span>الحضور</span><b class="num">${t5(r.check_in)}${r.in_offline ? ' 📵' : ''}</b></div>
     <div class="kv2"><span>الانصراف</span><b class="num">${t5(r.check_out)}${r.out_offline ? ' 📵' : ''}</b></div>
@@ -628,7 +628,7 @@ async function loadHome() {
   paintPunch(); showOfflineBar(); drawTimeline();
   const st = streak(d.days);
   $('streakCard').classList.toggle('hidden', st < 2); $('streakPill').classList.toggle('hidden', st < 2);
-  $('streakTitle').textContent = `${st} أيام على الوقت`; $('streakSub').textContent = 'كمّل وخلّي السلسلة تطول!'; $('streakPill').textContent = `🔥 ${st}`;
+  $('streakTitle').textContent = `${st} أيام على الوقت`; $('streakSub').textContent = 'استمر لتطول السلسلة!'; $('streakPill').textContent = `🔥 ${st}`;
   const workDays = d.days.filter((x) => !['عطلة', 'لم يأتِ بعد'].includes(x.status)).length || 1;
   countUp($('sPresent'), s.present_days); setRing('rgAtt', (s.present_days / workDays) * 100);
   countUp($('sLateMin'), s.late_minutes); $('sAllow').textContent = s.late_allowance; setRing('rgLate', s.late_allowance ? (s.late_minutes / s.late_allowance) * 100 : 0);
@@ -654,7 +654,7 @@ let swReg = null;
 if (!IS_APP && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').then((r) => { swReg = r; refreshPush(); }).catch(() => {});
 function b64ToBytes(b64) { const pad = '='.repeat((4 - (b64.length % 4)) % 4); const raw = atob((b64 + pad).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from([...raw].map((c) => c.charCodeAt(0))); }
 const LN = () => window.Capacitor?.Plugins?.LocalNotifications;
-// داخل التطبيق: التذكير من التلفون نفسه حسب وقت الدوام، ويشتغل بدون نت
+// داخل التطبيق: التذكير من التلفون نفسه حسب وقت الدوام، ويشتغل دون اتصال
 async function scheduleAppReminders(d) {
   const ln = LN(); if (!ln || !d) return;
   try {
@@ -667,8 +667,8 @@ async function scheduleAppReminders(d) {
       if (weekend.includes(new Date(ds + 'T00:00:00Z').getUTCDay())) continue;
       const at = (hm, plus) => { const [h, m] = hm.split(':').map(Number); const t = new Date(`${ds}T00:00:00`); t.setHours(h, m + plus, 0, 0); return t; };
       const a = at(e.shift_start, -10), b = at(e.shift_end, 10);
-      if (a > now) list.push({ id: 1000 + i * 2, title: 'لا تنسى تبصم حضور ⏰', body: `دوامك يبدي الساعة ${e.shift_start}`, schedule: { at: a } });
-      if (b > now) list.push({ id: 1001 + i * 2, title: 'لا تنسى تبصم انصراف 👋', body: `دوامك خلص الساعة ${e.shift_end}`, schedule: { at: b } });
+      if (a > now) list.push({ id: 1000 + i * 2, title: 'لا تنسَ تسجيل الحضور ⏰', body: `يبدأ دوامك الساعة ${e.shift_start}`, schedule: { at: a } });
+      if (b > now) list.push({ id: 1001 + i * 2, title: 'لا تنسَ تسجيل الانصراف 👋', body: `انتهى دوامك الساعة ${e.shift_end}`, schedule: { at: b } });
     }
     if (list.length) await ln.schedule({ notifications: list });
   } catch (x) {}
@@ -678,7 +678,7 @@ async function refreshPush() {
   if (IS_APP) { const ln = LN(); if (!ln) { $('pushCard').classList.add('hidden'); return; } setSwitch((await ln.checkPermissions()).display === 'granted'); return; }
   if (!swReg || !('PushManager' in window)) {
     $('pushBtn').disabled = true;
-    $('pushNote').textContent = /iPhone|iPad/.test(navigator.userAgent) ? 'بالآيفون: من Safari اضغط مشاركة ثم «إضافة إلى الشاشة الرئيسية» وافتحه من الأيقونة.' : 'هذا المتصفح ما يدعم التنبيهات.';
+    $('pushNote').textContent = /iPhone|iPad/.test(navigator.userAgent) ? 'في الآيفون: من Safari اضغط «مشاركة» ثم «إضافة إلى الشاشة الرئيسية» وافتحه من الأيقونة.' : 'هذا المتصفح لا يدعم التنبيهات.';
     return;
   }
   const sub = await swReg.pushManager.getSubscription();
@@ -688,17 +688,17 @@ $('pushBtn').onclick = async () => {
   haptic();
   if (IS_APP) {
     const ln = LN(); if (!ln) return;
-    if ((await ln.requestPermissions()).display !== 'granted') return msg('pushMsg', 'لازم تسمح بالإشعارات من إعدادات التلفون', false);
-    await scheduleAppReminders(me); msg('pushMsg', 'تم تفعيل التذكير على هذا التلفون', true); return refreshPush();
+    if ((await ln.requestPermissions()).display !== 'granted') return msg('pushMsg', 'يجب السماح بالإشعارات من إعدادات الهاتف', false);
+    await scheduleAppReminders(me); msg('pushMsg', 'تم تفعيل التذكير على هذا الهاتف', true); return refreshPush();
   }
   try {
     const perm = await Notification.requestPermission();
-    if (perm !== 'granted') return msg('pushMsg', 'لازم تسمح بالإشعارات من إعدادات المتصفح', false);
+    if (perm !== 'granted') return msg('pushMsg', 'يجب السماح بالإشعارات من إعدادات المتصفح', false);
     const { key } = await (await fetch(BASE + 'api/push/key')).json();
     const sub = (await swReg.pushManager.getSubscription()) || (await swReg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToBytes(key) }));
     await api('api/me/push', { method: 'POST', body: JSON.stringify({ subscription: sub.toJSON() }) });
     msg('pushMsg', 'تم تفعيل التنبيهات على هذا الجهاز', true); refreshPush();
-  } catch (e) { msg('pushMsg', 'تعذر تفعيل التنبيهات: ' + e.message, false); }
+  } catch (e) { msg('pushMsg', 'تعذّر تفعيل التنبيهات: ' + e.message, false); }
 };
 if (IS_APP) refreshPush();
 
