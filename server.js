@@ -326,6 +326,26 @@ function checkDevice(emp, deviceId) {
   return null;
 }
 
+// ---------- حماية من تخمين كلمة المرور ----------
+// 10 محاولات غلط خلال ربع ساعة من نفس العنوان توقف الدخول مؤقتاً
+const loginLimiter = {
+  max: 10, windowMs: 15 * 60 * 1000, hits: new Map(),
+  blocked(key) {
+    const h = this.hits.get(key);
+    if (!h) return false;
+    if (Date.now() - h.first > this.windowMs) { this.hits.delete(key); return false; }
+    return h.n >= this.max;
+  },
+  fail(key) {
+    const h = this.hits.get(key);
+    if (!h || Date.now() - h.first > this.windowMs) this.hits.set(key, { n: 1, first: Date.now() });
+    else h.n++;
+    if (this.hits.size > 10000) this.hits.clear();
+  },
+  reset() { this.hits.clear(); },
+};
+const TOO_MANY = 'محاولات كثيرة. انتظر ربع ساعة وحاول مرة ثانية.';
+
 // ---------- الجلسات ----------
 function newSession(kind, employeeId) {
   const token = crypto.randomBytes(24).toString('hex');
@@ -351,7 +371,18 @@ function auth(kind) {
 
 // ---------- التطبيق ----------
 const app = express();
-app.use(express.json());
+app.set('trust proxy', 1); // ورا Traefik: نعرف عنوان الزبون الحقيقي لحماية الدخول
+app.disable('x-powered-by');
+app.use((req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'SAMEORIGIN'); // ما أحد يكدر يحط البرنامج داخل موقع ثاني ويخدع الموظف
+  res.setHeader('Referrer-Policy', 'same-origin');
+  res.setHeader('Permissions-Policy', 'geolocation=(self), camera=(self), microphone=()');
+  res.setHeader('Cross-Origin-Opener-Policy', 'same-origin');
+  if (req.secure) res.setHeader('Strict-Transport-Security', 'max-age=31536000');
+  next();
+});
+app.use(express.json({ limit: '200kb' }));
 app.use(express.static(path.join(__dirname, 'public')));
 app.post('/api/logout', (req, res) => {
   db.prepare('DELETE FROM sessions WHERE token = ?').run((req.headers.authorization || '').replace('Bearer ', ''));
@@ -360,8 +391,11 @@ app.post('/api/logout', (req, res) => {
 
 // ----- الموظف -----
 app.post('/api/login', (req, res) => {
+  const key = 'emp:' + req.ip;
+  if (loginLimiter.blocked(key)) return res.status(429).json({ error: TOO_MANY });
   const emp = db.prepare('SELECT * FROM employees WHERE username = ? AND active = 1').get(String(req.body.username || '').trim());
   if (!emp || !checkPassword(req.body.password || '', emp.password_hash)) {
+    loginLimiter.fail(key);
     return res.status(401).json({ error: 'اسم المستخدم أو كلمة المرور غير صحيحة' });
   }
   const devErr = checkDevice(emp, req.headers['x-device-id']);
@@ -388,7 +422,9 @@ app.get('/api/me/payslip', auth('employee'), (req, res) => {
 
 app.post('/api/me/password', auth('employee'), (req, res) => {
   const { old_password, new_password } = req.body;
-  if (!checkPassword(old_password || '', req.emp.password_hash)) return res.status(400).json({ error: 'كلمة المرور الحالية غير صحيحة' });
+  const key = 'pw:' + req.emp.id;
+  if (loginLimiter.blocked(key)) return res.status(429).json({ error: TOO_MANY });
+  if (!checkPassword(old_password || '', req.emp.password_hash)) { loginLimiter.fail(key); return res.status(400).json({ error: 'كلمة المرور الحالية غير صحيحة' }); }
   if (String(new_password || '').length < 4) return res.status(400).json({ error: 'كلمة المرور لازم 4 أحرف على الأقل' });
   db.prepare('UPDATE employees SET password_hash = ? WHERE id = ?').run(hashPassword(new_password), req.emp.id);
   res.json({ ok: true });
@@ -523,6 +559,8 @@ app.get('/api/admin/changes', admin, (req, res) => {
   res.json(db.prepare('SELECT * FROM changes ORDER BY id DESC LIMIT 200').all());
 }); // المدير أو المحاسب (قراءة الرواتب والتقارير والطباعة)
 app.post('/api/admin/login', (req, res) => {
+  const key = 'admin:' + req.ip;
+  if (loginLimiter.blocked(key)) return res.status(429).json({ error: TOO_MANY });
   const user = String(req.body.username || '').trim();
   const pw = String(req.body.password || '');
   const s = getSettings();
@@ -530,11 +568,12 @@ app.post('/api/admin/login', (req, res) => {
     if (s.accountant_user && s.accountant_hash && user === s.accountant_user && checkPassword(pw, s.accountant_hash)) {
       return res.json({ token: newSession('accountant'), role: 'accountant' });
     }
+    loginLimiter.fail(key);
     return res.status(401).json({ error: 'اسم المستخدم أو كلمة المرور غير صحيحة' });
   }
   const a = Buffer.from(pw);
   const b = Buffer.from(ADMIN_PASSWORD);
-  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return res.status(401).json({ error: 'كلمة المرور غير صحيحة' });
+  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) { loginLimiter.fail(key); return res.status(401).json({ error: 'كلمة المرور غير صحيحة' }); }
   res.json({ token: newSession('admin'), role: 'admin' });
 });
 app.get('/api/admin/whoami', staff, (req, res) => {
@@ -641,7 +680,7 @@ app.get('/api/admin/report.csv', staff, (req, res) => {
   if (!DATE_RE.test(from || '') || !DATE_RE.test(to || '') || from > to) return res.status(400).send('bad range');
   const rows = report(from, to, employee_id);
   const head = ['التاريخ', 'المستخدم', 'الاسم', 'القسم', 'الحضور', 'الانصراف', 'الحالة', 'دقائق التأخير', 'ساعات العمل', 'ساعات الأوفر تايم', 'بصمة بدون نت'];
-  const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+  const esc = (v) => { let s = String(v ?? ''); if (/^[=+\-@\t\r]/.test(s) && Number.isNaN(Number(s))) s = "'" + s; return `"${s.replace(/"/g, '""')}"`; }; // نمنع معادلات الإكسل الخبيثة
   const h = (m) => (m == null ? '' : (m / 60).toFixed(2));
   const lines = rows.map((r) => [r.work_date, r.username, r.name, r.department, r.check_in || '', r.check_out || '', r.status,
     r.late_minutes, h(r.worked_minutes), h(r.overtime_minutes),
@@ -671,7 +710,7 @@ app.get('/api/admin/payroll.csv', staff, (req, res) => {
   const head = ['اسم الموظف', 'القسم', 'الراتب الشهري', 'الدوام', 'اليومية', 'أيام الحضور', 'أيام الغياب', 'أيام الإجازة المدفوعة', 'إجازة بدون راتب',
     'مجموع التأخير (دقيقة)', 'التأخير بعد السماحية (دقيقة)', 'الإضافي (دقيقة)', 'راتب أيام الحضور', 'خصم التأخير', 'مبلغ الإضافي', 'المكافآت',
     'إجمالي الراتب المستحق (قبل السلف)', 'السلف (تُستقطع)', 'صافي الراتب (المبلغ المدفوع)', 'ملاحظات'];
-  const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+  const esc = (v) => { let s = String(v ?? ''); if (/^[=+\-@\t\r]/.test(s) && Number.isNaN(Number(s))) s = "'" + s; return `"${s.replace(/"/g, '""')}"`; }; // نمنع معادلات الإكسل الخبيثة
   const lines = rows.map(({ employee: e, summary: s }) => [e.name, e.department, s.base_salary, e.shift_name, s.daily_rate, s.present_days, s.absent_days,
     s.paid_leave_days, s.unpaid_leave_days, s.late_minutes, s.late_after_allowance, s.overtime_minutes, s.attendance_pay, s.late_deduction,
     s.overtime_pay, s.bonus, s.gross_salary, s.advance, s.net_salary, s.adjustment_note].map(esc).join(','));
@@ -900,5 +939,8 @@ async function reminderTick() {
 if (require.main === module) {
   app.listen(PORT, () => console.log(`Attendance app running on http://localhost:${PORT}`));
   setInterval(() => reminderTick().catch((e) => console.error('reminder error', e)), 60 * 1000);
+  // نمسح الجلسات المنتهية
+  const purge = () => db.prepare('DELETE FROM sessions WHERE expires < ?').run(Date.now());
+  purge(); setInterval(purge, 6 * 3600 * 1000);
 }
-module.exports = { app, db, distanceM, nowParts, reminderTick };
+module.exports = { app, db, distanceM, nowParts, reminderTick, loginLimiter };

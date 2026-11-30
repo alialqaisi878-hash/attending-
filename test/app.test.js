@@ -2,7 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 process.env.DB_PATH = ':memory:';
 process.env.ADMIN_PASSWORD = 'secret';
-const { app, db, reminderTick } = require('../server');
+const { app, db, reminderTick, loginLimiter } = require('../server');
 
 let srv, base, adminToken;
 const call = (method, u, b, t) => fetch(base + u, { method, headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + (t || '') }, body: b ? JSON.stringify(b) : undefined });
@@ -256,3 +256,20 @@ test('each punch is sent to the n8n webhook, and a broken webhook never blocks a
 });
 
 test('reminder tick runs', async () => { await reminderTick(); });
+
+test('security: password guessing is blocked, headers are set, CSV cannot carry Excel formulas', async () => {
+  loginLimiter.reset();
+  const r0 = await call('GET', '/', null);
+  assert.equal(r0.headers.get('x-frame-options'), 'SAMEORIGIN');
+  assert.equal(r0.headers.get('x-content-type-options'), 'nosniff');
+  assert.equal(r0.headers.get('x-powered-by'), null);
+  for (let i = 0; i < 10; i++) assert.equal((await post('/api/admin/login', { password: 'guess' + i })).status, 401);
+  assert.equal((await post('/api/admin/login', { password: 'secret' })).status, 429); // even the right password waits
+  for (let i = 0; i < 10; i++) await post('/api/login', { username: 'nobody', password: 'x' + i });
+  assert.equal((await post('/api/login', { username: 'nobody', password: 'x' })).status, 429);
+  loginLimiter.reset();
+  assert.ok((await post('/api/admin/employees', { username: 'evil', name: '=HYPERLINK("http://x","y")', password: 'pass1234' }, adminToken)).ok);
+  const d = new Date().toISOString().slice(0, 10);
+  const csv = await (await call('GET', `/api/admin/report.csv?from=${d}&to=${d}`, null, adminToken)).text();
+  assert.ok(csv.includes(`"'=HYPERLINK`));
+});
