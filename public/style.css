@@ -58,3 +58,26 @@ a.loc { color: var(--primary); font-size: 12px; }
 dialog { border: 0; border-radius: 12px; padding: 20px; width: min(640px, 94vw); }
 dialog::backdrop { background: rgba(0,0,0,.35); }
 .b-offline { background: #fff0e0; color: #b45309; font-size: 11px; white-space: nowrap; }
+
+/* الإحصائيات */
+.stat .d { font-size: 12px; margin-top: 6px; }
+.up-good { color: var(--green); } .up-bad { color: var(--red); }
+.chart-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 18px; }
+.chart-t { font-size: 13px; color: var(--muted); margin-bottom: 4px; font-weight: 600; }
+.chart svg { width: 100%; height: auto; display: block; }
+.chart .ax { font-size: 10px; fill: var(--muted); }
+.chart .val { font-size: 11px; font-weight: 700; fill: var(--text); }
+.chart .base { stroke: var(--line); stroke-width: 1; }
+.chart .old { fill: #a9c4f5; } .chart .cur { fill: var(--primary); }
+.chart .bar:hover .old, .chart .bar:hover .cur { fill: #1450b8; }
+.rank { display: flex; align-items: center; gap: 8px; padding: 7px 0; font-size: 14px; border-bottom: 1px dashed var(--line); }
+.rank-n { width: 20px; color: var(--muted); font-size: 12px; }
+.rank-name { width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rank-bar { flex: 1; height: 10px; background: #f0f2f6; border-radius: 4px; overflow: hidden; }
+.rank-bar i { display: block; height: 100%; background: var(--primary); border-radius: 4px; }
+.rank b { min-width: 64px; text-align: left; font-size: 13px; }
+.pbar { display: inline-block; width: 60px; height: 8px; background: #f0f2f6; border-radius: 4px; overflow: hidden; vertical-align: middle; }
+.pbar i { display: block; height: 100%; border-radius: 4px; }
+.pbar i.g { background: var(--green); } .pbar i.a { background: var(--amber); } .pbar i.r { background: var(--red); }
+th.sort { cursor: pointer; user-select: none; }
+.rank-row > * { min-width: 280px; }

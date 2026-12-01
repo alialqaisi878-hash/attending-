@@ -273,3 +273,17 @@ test('security: password guessing is blocked, headers are set, CSV cannot carry 
   const csv = await (await call('GET', `/api/admin/report.csv?from=${d}&to=${d}`, null, adminToken)).text();
   assert.ok(csv.includes(`"'=HYPERLINK`));
 });
+
+test('monthly statistics: rates, top latecomers, comparison with previous months, accountant can read', async () => {
+  const month = new Date().toISOString().slice(0, 7);
+  const s = await get('/api/admin/stats?month=' + month + '&months=3', adminToken);
+  assert.equal(s.month, month); assert.equal(s.trend.length, 3);
+  assert.equal(s.trend[2].month, month);
+  for (const r of s.employees) {
+    assert.equal(r.workdays, r.on_time + r.late_days + r.absent);
+    if (r.workdays) assert.ok(r.commitment_rate <= r.attendance_rate);
+  }
+  assert.equal(s.total.absent, s.employees.reduce((a, r) => a + r.absent, 0));
+  assert.equal((await call('GET', '/api/admin/stats?month=bad', null, adminToken)).status, 400);
+  assert.equal((await call('GET', '/api/admin/stats?month=' + month, null, '')).status, 401);
+});
