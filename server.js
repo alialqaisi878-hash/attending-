@@ -721,6 +721,61 @@ app.get('/api/admin/payroll.csv', staff, (req, res) => {
   res.setHeader('Content-Disposition', `attachment; filename="payroll_${month}.csv"`);
   res.send('\uFEFF' + [head.map(esc).join(','), ...lines].join('\n'));
 });
+// ----- الإحصائيات الشهرية -----
+// نحسب الأيام من أول بصمة بالبرنامج (أو من يوم إضافة الموظف) حتى ما تنحسب الأيام القديمة غياب
+function trackingStart() {
+  return db.prepare('SELECT MIN(work_date) d FROM attendance').get().d || nowParts().date;
+}
+const addMonths = (month, n) => { const [y, m] = month.split('-').map(Number); const d = new Date(Date.UTC(y, m - 1 + n, 1)); return d.toISOString().slice(0, 7); };
+const pct = (a, b) => (b ? Math.round((a / b) * 1000) / 10 : null);
+function empMonthStats(emp, month, start) {
+  const { from, to } = monthRange(month);
+  const created = String(emp.created_at || '').slice(0, 10);
+  let begin = from;
+  if (start > begin) begin = start;
+  if (DATE_RE.test(created) && created > begin) begin = created;
+  const z = { on_time: 0, late_days: 0, late_minutes: 0, absent: 0, paid_leave: 0, weekend_work: 0, overtime_minutes: 0, worked_minutes: 0, tracked: begin <= to };
+  if (!z.tracked) return z;
+  for (const d of employeeDays(emp, begin, to)) {
+    if (d.status === 'حاضر') z.on_time++;
+    else if (d.status === 'متأخر') z.late_days++;
+    else if (d.status === 'غائب') z.absent++;
+    else if (d.status === 'إجازة مدفوعة') z.paid_leave++;
+    else if (d.status === 'دوام بالعطلة') z.weekend_work++;
+    z.late_minutes += d.late_minutes; z.overtime_minutes += d.overtime_minutes; z.worked_minutes += d.worked_minutes || 0;
+  }
+  return z;
+}
+function rates(z) {
+  const workdays = z.on_time + z.late_days + z.absent; // أيام الدوام المطلوبة (بدون العطل والإجازات)
+  return { ...z, workdays, attendance_rate: pct(z.on_time + z.late_days, workdays), commitment_rate: pct(z.on_time, workdays) };
+}
+function sumStats(list) {
+  const t = { on_time: 0, late_days: 0, late_minutes: 0, absent: 0, paid_leave: 0, weekend_work: 0, overtime_minutes: 0, worked_minutes: 0 };
+  for (const z of list) for (const k of Object.keys(t)) t[k] += z[k];
+  return rates({ ...t, tracked: list.some((z) => z.tracked) });
+}
+function monthlyStats(month, span) {
+  const start = trackingStart();
+  const emps = activeEmployees();
+  const rows = emps.map((e) => ({ id: e.id, name: e.name, department: e.department, ...rates(empMonthStats(e, month, start)) }))
+    .filter((r) => r.tracked);
+  const trend = [];
+  for (let i = span - 1; i >= 0; i--) {
+    const m = addMonths(month, -i);
+    if (m === month) { trend.push({ month: m, ...sumStats(rows) }); continue; }
+    trend.push({ month: m, ...sumStats(emps.map((e) => empMonthStats(e, m, start))) });
+  }
+  const prev = trend.length > 1 ? trend[trend.length - 2] : null;
+  return { month, tracking_start: start, employees: rows, total: sumStats(rows), previous: prev && prev.tracked ? prev : null, trend };
+}
+app.get('/api/admin/stats', staff, (req, res) => {
+  const month = req.query.month;
+  if (!MONTH_RE.test(month || '')) return res.status(400).json({ error: 'حدد الشهر' });
+  const span = Math.min(12, Math.max(2, Number(req.query.months) || 6));
+  res.json(monthlyStats(month, span));
+});
+
 // السلف والمكافآت
 app.put('/api/admin/adjustments', staff, (req, res) => {
   if (req.role !== 'admin' && getSettings().accountant_adjust !== '1') return res.status(403).json({ error: 'المكافآت والسلف يكتبها المدير بس' });
