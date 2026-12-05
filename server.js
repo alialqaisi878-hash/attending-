@@ -378,7 +378,7 @@ app.use((req, res, next) => {
   res.setHeader('X-Frame-Options', 'SAMEORIGIN'); // ما أحد يكدر يحط البرنامج داخل موقع ثاني ويخدع الموظف
   res.setHeader('Referrer-Policy', 'same-origin');
   res.setHeader('Permissions-Policy', 'geolocation=(self), camera=(self), microphone=()');
-  res.setHeader('Cross-Origin-Opener-Policy', 'same-origin');
+  // ما نحط Cross-Origin-Opener-Policy: يخلي تطبيق الآيفون من الشاشة الرئيسية يطلع شاشة سودة
   if (req.secure) res.setHeader('Strict-Transport-Security', 'max-age=31536000');
   next();
 });
