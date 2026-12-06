@@ -198,7 +198,7 @@ async function loadHome() {
   $('pAllow').textContent = `${s.late_minutes} د / ${s.late_allowance} د`;
   $('pLeaveBal').textContent = `${s.leave_balance} يوم`;
   $('daysTable').innerHTML = '<tr><th>التاريخ</th><th>الحضور</th><th>الانصراف</th><th>الحالة</th><th>التأخير</th><th>ساعات العمل</th><th>أوفر تايم</th></tr>' +
-    d.days.map((r) => `<tr><td>${r.work_date}</td><td>${t5(r.check_in)}${r.in_offline ? ' 📵' : ''}</td><td>${t5(r.check_out)}${r.out_offline ? ' 📵' : ''}</td><td>${badge(r.status)}</td>
+    d.days.map((r) => `<tr><td>${r.work_date}</td><td>${t5(r.check_in)}${r.in_offline ? ' 📵' : ''}${r.in_manual ? ' ✏️' : ''}</td><td>${t5(r.check_out)}${r.out_offline ? ' 📵' : ''}${r.out_manual ? ' ✏️' : ''}</td><td>${badge(r.status)}</td>
       <td>${r.late_minutes ? r.late_minutes + ' د' : '—'}</td><td>${hrs(r.worked_minutes)}</td><td>${r.overtime_minutes ? hrs(r.overtime_minutes) : '—'}</td></tr>`).join('');
 }
 

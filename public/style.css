@@ -81,3 +81,4 @@ dialog::backdrop { background: rgba(0,0,0,.35); }
 .pbar i.g { background: var(--green); } .pbar i.a { background: var(--amber); } .pbar i.r { background: var(--red); }
 th.sort { cursor: pointer; user-select: none; }
 .rank-row > * { min-width: 280px; }
+.b-manual { background: #eef2ff; color: #4338ca; font-size: 11px; white-space: nowrap; }
