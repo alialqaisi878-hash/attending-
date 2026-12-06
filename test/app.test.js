@@ -287,3 +287,29 @@ test('monthly statistics: rates, top latecomers, comparison with previous months
   assert.equal((await call('GET', '/api/admin/stats?month=bad', null, adminToken)).status, 400);
   assert.equal((await call('GET', '/api/admin/stats?month=' + month, null, '')).status, 401);
 });
+
+test('admin can fix a forgotten punch; accountant and employees cannot', async () => {
+  assert.ok((await post('/api/admin/employees', { username: 'forgot1', name: 'نسّاي', password: 'pass1234', salary: 780000, shift_start: '08:00', shift_end: '15:00' }, adminToken)).ok);
+  const id = db.prepare("SELECT id FROM employees WHERE username = 'forgot1'").get().id;
+  let back = 2; while (new Date(Date.now() - back * 86400000).getUTCDay() === 5) back++; // مو يوم جمعة (عطلة)
+  const d = new Date(Date.now() - back * 86400000).toISOString().slice(0, 10);
+  let r = await put('/api/admin/attendance', { employee_id: id, date: d, check_in: '08:20', check_out: '15:00', note: 'نسى يبصم' }, adminToken);
+  assert.ok(r.ok, await r.clone().text());
+  let day = (await r.json()).day;
+  assert.equal(day.check_in, '08:20:00'); assert.ok(day.in_manual && day.out_manual); assert.equal(day.late_minutes, 20);
+  // only the changed side is flagged
+  r = await put('/api/admin/attendance', { employee_id: id, date: d, check_in: '08:20', check_out: '16:30' }, adminToken);
+  day = (await r.json()).day; assert.equal(day.overtime_minutes, 30);
+  assert.equal((await put('/api/admin/attendance', { employee_id: id, date: d, check_in: '15:00', check_out: '08:00' }, adminToken)).status, 400);
+  assert.equal((await put('/api/admin/attendance', { employee_id: id, date: '2999-01-01', check_in: '08:00' }, adminToken)).status, 400);
+  assert.equal((await put('/api/admin/attendance', { employee_id: id, date: d, check_in: '25:00' }, adminToken)).status, 400);
+  const changes = await get('/api/admin/changes', adminToken);
+  assert.ok((changes.rows || changes).some((c) => String(c.what).includes('تعديل بصمة')));
+  // clearing both times removes the record
+  day = (await (await put('/api/admin/attendance', { employee_id: id, date: d, check_in: '', check_out: '' }, adminToken)).json()).day;
+  assert.equal(day.check_in, null);
+  // accountant blocked
+  const acc = await (await post('/api/admin/login', { username: 'acc', password: 'acc12345' })).json();
+  if (acc.token) assert.equal((await put('/api/admin/attendance', { employee_id: id, date: d, check_in: '08:00' }, acc.token)).status, 401);
+  assert.equal((await put('/api/admin/attendance', { employee_id: id, date: d, check_in: '08:00' }, '')).status, 401);
+});

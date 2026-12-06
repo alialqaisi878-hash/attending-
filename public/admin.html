@@ -192,6 +192,20 @@
   </div>
 </main>
 
+<!-- نافذة تعديل البصمة -->
+<dialog id="punchDlg" style="width:min(420px,94vw)">
+  <h3 style="margin-top:0" id="puTitle">تعديل بصمة</h3>
+  <div class="muted" id="puDate"></div>
+  <div class="row">
+    <div><label>وقت الحضور</label><input type="time" id="puIn" dir="ltr"></div>
+    <div><label>وقت الانصراف</label><input type="time" id="puOut" dir="ltr"></div>
+  </div>
+  <label>السبب (اختياري)</label><input id="puNote" placeholder="مثلاً: نسى يبصم">
+  <p class="muted">البصمة المعدّلة تبين بعلامة ✏️ بالتقارير، وتنحفظ بسجل التغييرات. إذا تمسح الوقتين، يرجع اليوم بدون بصمة.</p>
+  <div class="row"><button id="puSave">حفظ</button><button class="secondary" id="puClear">مسح الوقتين</button><button class="secondary" id="puCancel">إلغاء</button></div>
+  <div class="msg" id="puMsg"></div>
+</dialog>
+
 <!-- نافذة الموظف -->
 <dialog id="empDlg">
   <h3 style="margin-top:0" id="dlgTitle">موظف</h3>
@@ -237,7 +251,7 @@ $('loginBtn').onclick = async () => {
 };
 $('pass').onkeydown = (e) => { if (e.key === 'Enter') $('loginBtn').click(); };
 
-const loaders = { today: loadToday, employees: loadEmployees, leaves: loadLeaves, payroll: loadPayroll, stats: loadStats, settings: loadSettings, report: () => {} };
+const loaders = { today: loadToday, employees: loadEmployees, leaves: loadLeaves, payroll: loadPayroll, stats: loadStats, settings: loadSettings, report: async () => {} };
 document.querySelectorAll('.tabs button').forEach((b) => b.onclick = () => {
   document.querySelectorAll('.tabs button').forEach((x) => x.classList.toggle('active', x === b));
   document.querySelectorAll('section').forEach((s) => s.classList.toggle('hidden', s.id !== 'tab-' + b.dataset.tab));
@@ -245,13 +259,38 @@ document.querySelectorAll('.tabs button').forEach((b) => b.onclick = () => {
 });
 
 const offTag = (off, at) => off ? ` <span class="badge b-offline" title="وصلت للسيرفر: ${esc(at)}">بصمة بدون نت · وصلت ${esc(at)}</span>` : '';
+const manTag = (m, note) => m ? ` <span class="badge b-manual" title="${esc(note || 'عدّلها المدير')}">✏️ معدّلة</span>` : '';
+let shownRows = [];
 function attendanceRows(rows, withDate) {
-  return `<tr>${withDate ? '<th>التاريخ</th>' : ''}<th>الاسم</th><th>القسم</th><th>الحضور</th><th>الانصراف</th><th>الحالة</th><th>التأخير</th><th>ساعات العمل</th><th>أوفر تايم</th></tr>` +
-    rows.map((r) => `<tr>${withDate ? `<td>${r.work_date}</td>` : ''}<td>${esc(r.name)}</td><td>${esc(r.department)}</td>
-      <td>${t5(r.check_in)}${mapLink(r.in_lat, r.in_lng)}${offTag(r.in_offline, r.in_synced_at)}</td><td>${t5(r.check_out)}${mapLink(r.out_lat, r.out_lng)}${offTag(r.out_offline, r.out_synced_at)}</td>
+  shownRows = rows;
+  const canEdit = role === 'admin';
+  return `<tr>${withDate ? '<th>التاريخ</th>' : ''}<th>الاسم</th><th>القسم</th><th>الحضور</th><th>الانصراف</th><th>الحالة</th><th>التأخير</th><th>ساعات العمل</th><th>أوفر تايم</th>${canEdit ? '<th></th>' : ''}</tr>` +
+    rows.map((r, i) => `<tr>${withDate ? `<td>${r.work_date}</td>` : ''}<td>${esc(r.name)}</td><td>${esc(r.department)}</td>
+      <td>${t5(r.check_in)}${mapLink(r.in_lat, r.in_lng)}${offTag(r.in_offline, r.in_synced_at)}${manTag(r.in_manual, r.manual_note)}</td><td>${t5(r.check_out)}${mapLink(r.out_lat, r.out_lng)}${offTag(r.out_offline, r.out_synced_at)}${manTag(r.out_manual, r.manual_note)}</td>
       <td>${badge(r.status)}</td><td>${r.late_minutes ? r.late_minutes + ' د' : '—'}</td><td>${hrs(r.worked_minutes)}</td>
-      <td>${r.overtime_minutes ? hrs(r.overtime_minutes) : '—'}</td></tr>`).join('');
+      <td>${r.overtime_minutes ? hrs(r.overtime_minutes) : '—'}</td>
+      ${canEdit ? `<td>${r.status === 'لم يأتِ بعد' ? '' : `<button class="secondary small-btn" onclick="editPunch(${i})">✏️ تعديل</button>`}</td>` : ''}</tr>`).join('');
 }
+// ----- تعديل البصمة (المدير بس) -----
+let punchRow = null, punchReload = null;
+window.editPunch = (i) => {
+  punchRow = shownRows[i];
+  punchReload = document.querySelector('.tabs button.active')?.dataset.tab === 'report' ? () => $('rRun').click() : () => loadToday();
+  $('puTitle').textContent = `تعديل بصمة ${punchRow.name}`;
+  $('puDate').textContent = 'يوم ' + punchRow.work_date + ' · الحالة الحالية: ' + punchRow.status;
+  $('puIn').value = punchRow.check_in ? punchRow.check_in.slice(0, 5) : '';
+  $('puOut').value = punchRow.check_out ? punchRow.check_out.slice(0, 5) : '';
+  $('puNote').value = punchRow.manual_note || '';
+  $('puMsg').className = 'msg'; $('punchDlg').showModal();
+};
+$('puCancel').onclick = () => $('punchDlg').close();
+$('puClear').onclick = () => { $('puIn').value = ''; $('puOut').value = ''; };
+$('puSave').onclick = async () => {
+  try {
+    await api('/api/admin/attendance', { method: 'PUT', body: JSON.stringify({ employee_id: punchRow.employee_id, date: punchRow.work_date, check_in: $('puIn').value, check_out: $('puOut').value, note: $('puNote').value }) });
+    $('punchDlg').close(); await punchReload();
+  } catch (e) { msg('puMsg', e.message, false); }
+};
 
 async function loadToday() {
   const d = await api('/api/admin/today');

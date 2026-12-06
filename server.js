@@ -92,7 +92,7 @@ db.exec(`
 // ترقية قاعدة بيانات قديمة
 {
   const cols = db.prepare('PRAGMA table_info(attendance)').all().map((c) => c.name);
-  for (const [c, def] of [['in_offline', 'INTEGER NOT NULL DEFAULT 0'], ['in_synced_at', 'TEXT'], ['out_offline', 'INTEGER NOT NULL DEFAULT 0'], ['out_synced_at', 'TEXT']]) {
+  for (const [c, def] of [['in_offline', 'INTEGER NOT NULL DEFAULT 0'], ['in_synced_at', 'TEXT'], ['out_offline', 'INTEGER NOT NULL DEFAULT 0'], ['out_synced_at', 'TEXT'], ['in_manual', 'INTEGER NOT NULL DEFAULT 0'], ['out_manual', 'INTEGER NOT NULL DEFAULT 0'], ['manual_note', 'TEXT']]) {
     if (!cols.includes(c)) db.exec(`ALTER TABLE attendance ADD COLUMN ${c} ${def}`);
   }
   const ecols = db.prepare('PRAGMA table_info(employees)').all().map((c) => c.name);
@@ -220,6 +220,7 @@ function dayInfo(emp, date, rec, leave, s, today) {
     worked_minutes: null, late_minutes: 0, overtime_minutes: 0, status: '', leave_note: leave?.note || '',
     in_offline: !!rec?.in_offline, in_synced_at: rec?.in_synced_at || null,
     out_offline: !!rec?.out_offline, out_synced_at: rec?.out_synced_at || null,
+    in_manual: !!rec?.in_manual, out_manual: !!rec?.out_manual, manual_note: rec?.manual_note || '',
   };
   if (r.check_in && r.check_out) r.worked_minutes = Math.max(0, toMin(r.check_out) - toMin(r.check_in));
   if (r.check_in) {
@@ -555,6 +556,40 @@ app.post('/api/admin/webhook-test', admin, async (req, res) => {
   if (r.ok) return res.json({ ok: true, status: r.status });
   res.status(400).json({ error: r.status ? `n8n رد بخطأ ${r.status}. تأكد إن الـ workflow مفعّل والرابط Production.` : `ما وصل لـ n8n: ${r.error}` });
 });
+// تعديل البصمة يدوياً (المدير بس): للموظف اللي نسى يبصم. الوقت المعدّل ينعلّم ويبين بالتقارير
+app.put('/api/admin/attendance', admin, (req, res) => {
+  const b = req.body || {};
+  const emp = db.prepare('SELECT * FROM employees WHERE id = ?').get(Number(b.employee_id));
+  if (!emp) return res.status(404).json({ error: 'الموظف مو موجود' });
+  const date = String(b.date || '');
+  if (!DATE_RE.test(date)) return res.status(400).json({ error: 'التاريخ غير صحيح' });
+  if (date > nowParts().date) return res.status(400).json({ error: 'ما تگدر تعدّل يوم بالمستقبل' });
+  const norm = (v) => { v = String(v ?? '').trim().slice(0, 5); if (!v) return null; if (!TIME_RE.test(v) || Number(v.slice(0, 2)) > 23 || Number(v.slice(3)) > 59) throw new Error('bad'); return v + ':00'; };
+  let cin, cout;
+  try { cin = norm(b.check_in); cout = norm(b.check_out); } catch (e) { return res.status(400).json({ error: 'اكتب الوقت بشكل صحيح' }); }
+  if (cout && !cin) return res.status(400).json({ error: 'لازم وقت حضور قبل الانصراف' });
+  if (cin && cout && cout < cin) return res.status(400).json({ error: 'وقت الانصراف قبل وقت الحضور' });
+  const note = String(b.note || '').trim().slice(0, 200);
+  const rec = db.prepare('SELECT * FROM attendance WHERE employee_id = ? AND work_date = ?').get(emp.id, date);
+  const t5 = (t) => (t ? t.slice(0, 5) : '—');
+  const oldV = rec ? `حضور ${t5(rec.check_in)} / انصراف ${t5(rec.check_out)}` : 'ماكو بصمة';
+  const newV = `حضور ${t5(cin)} / انصراف ${t5(cout)}` + (note ? ` (${note})` : '');
+  if (!cin && !cout) {
+    if (rec) db.prepare('DELETE FROM attendance WHERE id = ?').run(rec.id);
+  } else if (rec) {
+    const inChanged = (rec.check_in || null) !== cin, outChanged = (rec.check_out || null) !== cout;
+    db.prepare(`UPDATE attendance SET check_in = ?, check_out = ?,
+      in_manual = CASE WHEN ? THEN 1 ELSE in_manual END, out_manual = CASE WHEN ? THEN 1 ELSE out_manual END,
+      in_offline = CASE WHEN ? THEN 0 ELSE in_offline END, out_offline = CASE WHEN ? THEN 0 ELSE out_offline END,
+      manual_note = CASE WHEN ? THEN ? ELSE manual_note END WHERE id = ?`)
+      .run(cin, cout, inChanged ? 1 : 0, outChanged ? 1 : 0, inChanged ? 1 : 0, outChanged ? 1 : 0, (inChanged || outChanged) ? 1 : 0, note, rec.id);
+  } else {
+    db.prepare('INSERT INTO attendance(employee_id, work_date, check_in, check_out, in_manual, out_manual, manual_note) VALUES (?, ?, ?, ?, 1, ?, ?)')
+      .run(emp.id, date, cin, cout, cout ? 1 : 0, note);
+  }
+  logChange('admin', emp, `تعديل بصمة يوم ${date}`, oldV, newV);
+  res.json({ ok: true, day: employeeDays(emp, date, date)[0] });
+});
 app.get('/api/admin/changes', admin, (req, res) => {
   res.json(db.prepare('SELECT * FROM changes ORDER BY id DESC LIMIT 200').all());
 }); // المدير أو المحاسب (قراءة الرواتب والتقارير والطباعة)
@@ -679,12 +714,12 @@ app.get('/api/admin/report.csv', staff, (req, res) => {
   const { from, to, employee_id } = req.query;
   if (!DATE_RE.test(from || '') || !DATE_RE.test(to || '') || from > to) return res.status(400).send('bad range');
   const rows = report(from, to, employee_id);
-  const head = ['التاريخ', 'المستخدم', 'الاسم', 'القسم', 'الحضور', 'الانصراف', 'الحالة', 'دقائق التأخير', 'ساعات العمل', 'ساعات الأوفر تايم', 'بصمة بدون نت'];
+  const head = ['التاريخ', 'المستخدم', 'الاسم', 'القسم', 'الحضور', 'الانصراف', 'الحالة', 'دقائق التأخير', 'ساعات العمل', 'ساعات الأوفر تايم', 'بصمة بدون نت', 'تعديل المدير'];
   const esc = (v) => { let s = String(v ?? ''); if (/^[=+\-@\t\r]/.test(s) && Number.isNaN(Number(s))) s = "'" + s; return `"${s.replace(/"/g, '""')}"`; }; // نمنع معادلات الإكسل الخبيثة
   const h = (m) => (m == null ? '' : (m / 60).toFixed(2));
   const lines = rows.map((r) => [r.work_date, r.username, r.name, r.department, r.check_in || '', r.check_out || '', r.status,
     r.late_minutes, h(r.worked_minutes), h(r.overtime_minutes),
-    [r.in_offline ? `حضور (وصلت ${r.in_synced_at})` : '', r.out_offline ? `انصراف (وصلت ${r.out_synced_at})` : ''].filter(Boolean).join(' / ')].map(esc).join(','));
+    [r.in_offline ? `حضور (وصلت ${r.in_synced_at})` : '', r.out_offline ? `انصراف (وصلت ${r.out_synced_at})` : ''].filter(Boolean).join(' / '), [r.in_manual ? 'الحضور' : '', r.out_manual ? 'الانصراف' : ''].filter(Boolean).join(' و ') + (r.in_manual || r.out_manual ? ` عدّله المدير${r.manual_note ? ': ' + r.manual_note : ''}` : '')].map(esc).join(','));
   res.setHeader('Content-Type', 'text/csv; charset=utf-8');
   res.setHeader('Content-Disposition', `attachment; filename="attendance_${from}_${to}.csv"`);
   res.send('﻿' + [head.map(esc).join(','), ...lines].join('\n'));
