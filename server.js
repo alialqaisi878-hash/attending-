@@ -1033,4 +1033,4 @@ if (require.main === module) {
   const purge = () => db.prepare('DELETE FROM sessions WHERE expires < ?').run(Date.now());
   purge(); setInterval(purge, 6 * 3600 * 1000);
 }
-module.exports = { app, db, distanceM, nowParts, reminderTick, loginLimiter };
+module.exports = { app, db, distanceM, nowParts, reminderTick, loginLimiter, report, payroll, activeEmployees, getSettings };
