@@ -348,16 +348,24 @@ const loginLimiter = {
 const TOO_MANY = 'محاولات كثيرة. انتظر ربع ساعة وحاول مرة ثانية.';
 
 // ---------- الجلسات ----------
+// بالقاعدة نخزن بصمة (hash) الرمز مو الرمز نفسه: لو أحد حصل نسخة احتياطية ما يكدر يدخل بيها
+const tokenHash = (t) => crypto.createHash('sha256').update(String(t)).digest('hex');
+// ترقية: الجلسات القديمة كانت مخزونة كرمز صريح (48 حرف)، نحولها لبصمة بدون ما نطلّع أحد
+{
+  const old = db.prepare('SELECT token FROM sessions WHERE length(token) <> 64').all();
+  const up = db.prepare('UPDATE sessions SET token = ? WHERE token = ?');
+  for (const r of old) up.run(tokenHash(r.token), r.token);
+}
 function newSession(kind, employeeId) {
   const token = crypto.randomBytes(24).toString('hex');
   db.prepare('INSERT INTO sessions(token, kind, employee_id, expires) VALUES (?, ?, ?, ?)')
-    .run(token, kind, employeeId ?? null, Date.now() + 30 * 24 * 3600 * 1000);
+    .run(tokenHash(token), kind, employeeId ?? null, Date.now() + 30 * 24 * 3600 * 1000);
   return token;
 }
 function auth(kind) {
   return (req, res, next) => {
     const token = (req.headers.authorization || '').replace('Bearer ', '');
-    const s = db.prepare('SELECT * FROM sessions WHERE token = ?').get(token);
+    const s = token ? db.prepare('SELECT * FROM sessions WHERE token = ?').get(tokenHash(token)) : null;
     if (!s || ![].concat(kind).includes(s.kind) || s.expires < Date.now()) return res.status(401).json({ error: 'سجّل دخول' });
     req.role = s.kind;
     if (kind === 'employee') {
@@ -381,12 +389,51 @@ app.use((req, res, next) => {
   res.setHeader('Permissions-Policy', 'geolocation=(self), camera=(self), microphone=()');
   // ما نحط Cross-Origin-Opener-Policy: يخلي تطبيق الآيفون من الشاشة الرئيسية يطلع شاشة سودة
   if (req.secure) res.setHeader('Strict-Transport-Security', 'max-age=31536000');
+  // البرنامج كله من نفس الموقع: نمنع تحميل سكربتات أو إرسال بيانات لأي موقع ثاني
+  res.setHeader('Content-Security-Policy', "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; "
+    + "img-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'");
   next();
+});
+// فحص سريع إن البرنامج وقاعدة البيانات شغّالين (للـ Docker وللمراقبة)
+app.get('/api/health', (req, res) => {
+  try { db.prepare('SELECT 1').get(); res.json({ ok: true }); } catch { res.status(500).json({ ok: false }); }
+});
+// ضغط ملفات الصفحات (gzip): صفحة المدير تنزل أسرع بكثير على نت الموبايل
+const zlib = require('zlib');
+const fs = require('fs');
+const PUBLIC_DIR = path.join(__dirname, 'public');
+const GZ_TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'application/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
+  '.json': 'application/json; charset=utf-8', '.svg': 'image/svg+xml' };
+const gzCache = new Map();
+app.use((req, res, next) => {
+  if ((req.method !== 'GET' && req.method !== 'HEAD') || req.path.startsWith('/api/')) return next();
+  if (!/\bgzip\b/.test(req.headers['accept-encoding'] || '')) return next();
+  const rel = req.path.endsWith('/') ? req.path + 'index.html' : req.path;
+  const type = GZ_TYPES[path.extname(rel)];
+  if (!type) return next();
+  const file = path.join(PUBLIC_DIR, path.normalize(rel));
+  if (!file.startsWith(PUBLIC_DIR + path.sep)) return next();
+  let st;
+  try { st = fs.statSync(file); } catch { return next(); }
+  if (!st.isFile()) return next();
+  let c = gzCache.get(file);
+  if (!c || c.mtime !== st.mtimeMs) {
+    c = { mtime: st.mtimeMs, gz: zlib.gzipSync(fs.readFileSync(file), { level: 9 }), etag: `W/"gz-${st.size}-${Math.round(st.mtimeMs)}"` };
+    gzCache.set(file, c);
+  }
+  res.setHeader('Vary', 'Accept-Encoding');
+  res.setHeader('ETag', c.etag);
+  res.setHeader('Cache-Control', 'no-cache');
+  if (req.headers['if-none-match'] === c.etag) return res.status(304).end();
+  res.setHeader('Content-Type', type);
+  res.setHeader('Content-Encoding', 'gzip');
+  res.setHeader('Content-Length', c.gz.length);
+  res.end(req.method === 'HEAD' ? undefined : c.gz);
 });
 app.use(express.json({ limit: '200kb' }));
 app.use(express.static(path.join(__dirname, 'public')));
 app.post('/api/logout', (req, res) => {
-  db.prepare('DELETE FROM sessions WHERE token = ?').run((req.headers.authorization || '').replace('Bearer ', ''));
+  db.prepare('DELETE FROM sessions WHERE token = ?').run(tokenHash((req.headers.authorization || '').replace('Bearer ', '')));
   res.json({ ok: true });
 });
 
@@ -658,12 +705,12 @@ app.put('/api/admin/employees/:id', staff, (req, res) => {
   if ('shift_id' in b) merged.shift_id = b.shift_id ? Number(b.shift_id) : null;
   const err = validateEmployee({ ...b, shift_start: merged.shift_start, shift_end: merged.shift_end }, false);
   if (err) return res.status(400).json({ error: err });
+  if (b.reset_device && req.role !== 'admin') return res.status(403).json({ error: 'فك ربط الجهاز للمدير بس' });
   db.prepare(`UPDATE employees SET name = ?, department = ?, job_title = ?, salary = ?, shift_start = ?, shift_end = ?,
     overtime_after = ?, shift_id = ?, leave_opening = ?, active = ?, password_hash = ? WHERE id = ?`).run(
     merged.name, merged.department ?? '', merged.job_title ?? '', Number(merged.salary), merged.shift_start, merged.shift_end,
     merged.overtime_after, merged.shift_id ?? null, Number(merged.leave_opening || 0), b.active === undefined ? emp.active : (b.active ? 1 : 0),
     b.password ? hashPassword(b.password) : emp.password_hash, emp.id);
-  if (b.reset_device && req.role !== 'admin') return res.status(403).json({ error: 'فك ربط الجهاز للمدير بس' });
   {
     const after = { ...merged, active: b.active === undefined ? emp.active : (b.active ? 1 : 0) };
     const show = (k, v) => (k === 'active' ? (v ? 'فعّال' : 'موقوف') : k === 'shift_id' ? (v ? (db.prepare('SELECT name FROM shifts WHERE id = ?').get(v) || {}).name : 'وقت مخصص') : v);
@@ -971,7 +1018,10 @@ app.put('/api/admin/settings', admin, (req, res) => {
 app.get('/api/push/key', (req, res) => res.json({ key: VAPID_PUBLIC }));
 app.post('/api/me/push', auth('employee'), async (req, res) => {
   const sub = req.body.subscription;
-  if (!sub || typeof sub.endpoint !== 'string' || !sub.keys) return res.status(400).json({ error: 'اشتراك غير صالح' });
+  // خدمات الإشعارات (Apple/Google/Mozilla) كلها https؛ غيرها نرفضه حتى ما يخلّي السيرفر يدز طلبات لعناوين داخلية
+  if (!sub || typeof sub.endpoint !== 'string' || !/^https:\/\/[^\s/]+\//.test(sub.endpoint) || sub.endpoint.length > 1000 || !sub.keys) {
+    return res.status(400).json({ error: 'اشتراك غير صالح' });
+  }
   db.prepare('INSERT OR REPLACE INTO push_subs(employee_id, endpoint, data) VALUES (?, ?, ?)')
     .run(req.emp.id, sub.endpoint, JSON.stringify(sub));
   await sendPush(req.emp.id, 'تم تفعيل التنبيهات ✅', 'راح نذكّرك بالبصمة قبل الدوام وبعد نهايته.');
@@ -1027,6 +1077,7 @@ async function reminderTick() {
 }
 
 if (require.main === module) {
+  if (ADMIN_PASSWORD === 'admin123') console.warn('⚠️ ADMIN_PASSWORD is the default (admin123). Set a strong one in .env');
   app.listen(PORT, () => console.log(`Attendance app running on http://localhost:${PORT}`));
   setInterval(() => reminderTick().catch((e) => console.error('reminder error', e)), 60 * 1000);
   // نمسح الجلسات المنتهية

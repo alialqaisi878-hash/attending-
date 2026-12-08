@@ -35,7 +35,7 @@
       <div class="stats">
         <div class="stat"><div class="n" id="sTotal">0</div><div class="l">عدد الموظفين</div></div>
         <div class="stat"><div class="n" id="sPresent" style="color:var(--green)">0</div><div class="l">حاضر</div></div>
-        <div class="stat"><div class="n" id="sLate" style="color:var(--amber)">0</div><div class="l">متأخر</div></div>
+        <div class="stat"><div class="n" id="sLate" style="color:var(--amber)">0</div><div class="l">منهم متأخر</div></div>
         <div class="stat"><div class="n" id="sNot" style="color:var(--red)">0</div><div class="l">ما بصم / غائب</div></div>
         <div class="stat"><div class="n" id="sLeave" style="color:var(--primary)">0</div><div class="l">إجازة</div></div>
       </div>
@@ -264,10 +264,11 @@ let shownRows = [];
 function attendanceRows(rows, withDate) {
   shownRows = rows;
   const canEdit = role === 'admin';
-  return `<tr>${withDate ? '<th>التاريخ</th>' : ''}<th>الاسم</th><th>القسم</th><th>الحضور</th><th>الانصراف</th><th>الحالة</th><th>التأخير</th><th>ساعات العمل</th><th>أوفر تايم</th>${canEdit ? '<th></th>' : ''}</tr>` +
-    rows.map((r, i) => `<tr>${withDate ? `<td>${r.work_date}</td>` : ''}<td>${esc(r.name)}</td><td>${esc(r.department)}</td>
+  const dept = rows.some((r) => r.department); // عمود القسم بس إذا أكو أقسام، حتى الجدول ما يطول على الموبايل
+  return `<tr>${withDate ? '<th>التاريخ</th>' : ''}<th>الاسم</th><th>الحالة</th>${dept ? '<th>القسم</th>' : ''}<th>الحضور</th><th>الانصراف</th><th>التأخير</th><th>ساعات العمل</th><th>أوفر تايم</th>${canEdit ? '<th></th>' : ''}</tr>` +
+    rows.map((r, i) => `<tr>${withDate ? `<td>${r.work_date}</td>` : ''}<td>${esc(r.name)}</td><td>${badge(r.status)}</td>${dept ? `<td>${esc(r.department)}</td>` : ''}
       <td>${t5(r.check_in)}${mapLink(r.in_lat, r.in_lng)}${offTag(r.in_offline, r.in_synced_at)}${manTag(r.in_manual, r.manual_note)}</td><td>${t5(r.check_out)}${mapLink(r.out_lat, r.out_lng)}${offTag(r.out_offline, r.out_synced_at)}${manTag(r.out_manual, r.manual_note)}</td>
-      <td>${badge(r.status)}</td><td>${r.late_minutes ? r.late_minutes + ' د' : '—'}</td><td>${hrs(r.worked_minutes)}</td>
+      <td>${r.late_minutes ? r.late_minutes + ' د' : '—'}</td><td>${hrs(r.worked_minutes)}</td>
       <td>${r.overtime_minutes ? hrs(r.overtime_minutes) : '—'}</td>
       ${canEdit ? `<td>${r.status === 'لم يأتِ بعد' ? '' : `<button class="secondary small-btn" onclick="editPunch(${i})">✏️ تعديل</button>`}</td>` : ''}</tr>`).join('');
 }
@@ -296,7 +297,7 @@ async function loadToday() {
   const d = await api('/api/admin/today');
   $('todayDate').textContent = 'تاريخ اليوم: ' + d.date;
   const c = (...s) => d.rows.filter((r) => s.includes(r.status)).length;
-  $('sTotal').textContent = d.rows.length; $('sPresent').textContent = c('حاضر', 'دوام بالعطلة'); $('sLate').textContent = c('متأخر');
+  $('sTotal').textContent = d.rows.length; $('sPresent').textContent = c('حاضر', 'متأخر', 'دوام بالعطلة'); $('sLate').textContent = c('متأخر');
   $('sNot').textContent = c('غائب', 'لم يسجّل بعد'); $('sLeave').textContent = c('إجازة مدفوعة', 'إجازة بدون راتب');
   $('todayTable').innerHTML = d.rows.length ? attendanceRows(d.rows, false) : '<tr><td>ما كو موظفين بعد. ضيفهم من تبويب الموظفين.</td></tr>';
 }
