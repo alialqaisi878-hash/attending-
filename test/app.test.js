@@ -313,3 +313,29 @@ test('admin can fix a forgotten punch; accountant and employees cannot', async (
   if (acc.token) assert.equal((await put('/api/admin/attendance', { employee_id: id, date: d, check_in: '08:00' }, acc.token)).status, 401);
   assert.equal((await put('/api/admin/attendance', { employee_id: id, date: d, check_in: '08:00' }, '')).status, 401);
 });
+
+test('hardening: sessions stored hashed, health, CSP, gzip pages, push only to https, accountant unbind changes nothing', async () => {
+  // the raw login token is never in the database
+  assert.ok(!db.prepare('SELECT 1 FROM sessions WHERE token = ?').get(adminToken));
+  assert.equal(db.prepare("SELECT COUNT(*) c FROM sessions WHERE length(token) <> 64").get().c, 0);
+  const h = await fetch(base + '/api/health');
+  assert.ok(h.ok); assert.deepEqual(await h.json(), { ok: true });
+  const page = await fetch(base + '/admin.html', { headers: { 'Accept-Encoding': 'gzip' } });
+  assert.ok(page.ok); assert.equal(page.headers.get('content-encoding'), 'gzip');
+  assert.match(page.headers.get('content-type'), /text\/html/);
+  assert.match(page.headers.get('content-security-policy'), /frame-ancestors 'self'/);
+  assert.match(await page.text(), /<html/); // fetch decompresses it
+  const etag = page.headers.get('etag');
+  assert.equal((await fetch(base + '/admin.html', { headers: { 'Accept-Encoding': 'gzip', 'If-None-Match': etag } })).status, 304);
+  assert.equal((await fetch(base + '/..%2fserver.js', { headers: { 'Accept-Encoding': 'gzip' } })).headers.get('content-encoding'), null);
+  // push subscription must point to a real (https) push service
+  assert.ok((await post('/api/admin/employees', { username: 'pushy', name: 'بوش', password: 'pass1234' }, adminToken)).ok);
+  const et = (await (await post('/api/login', { username: 'pushy', password: 'pass1234' })).json()).token;
+  assert.equal((await post('/api/me/push', { subscription: { endpoint: 'http://127.0.0.1:5678/x', keys: {} } }, et)).status, 400);
+  // accountant asking to unbind a phone is refused before anything is saved
+  assert.ok((await put('/api/admin/settings', { accountant_user: 'acc2', accountant_password: 'acc12345' }, adminToken)).ok);
+  const at = (await (await post('/api/admin/login', { username: 'acc2', password: 'acc12345' })).json()).token;
+  const id = db.prepare("SELECT id FROM employees WHERE username = 'pushy'").get().id;
+  assert.equal((await put('/api/admin/employees/' + id, { name: 'تغيّر', reset_device: true }, at)).status, 403);
+  assert.equal(db.prepare('SELECT name FROM employees WHERE id = ?').get(id).name, 'بوش');
+});
