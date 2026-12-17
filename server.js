@@ -79,6 +79,19 @@ db.exec(`
     note TEXT DEFAULT '',
     PRIMARY KEY (employee_id, month)
   );
+  CREATE TABLE IF NOT EXISTS company_nets (  -- عناوين إنترنت الشركة (الوايفاي) اللي اعتمدها المدير
+    net TEXT PRIMARY KEY,
+    added_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+  CREATE TABLE IF NOT EXISTS punch_nets (    -- منين جت البصمات الصحيحة داخل الموقع: نقترح منها عنوان الشركة
+    net TEXT NOT NULL, employee_id INTEGER NOT NULL, work_date TEXT NOT NULL,
+    PRIMARY KEY (net, employee_id, work_date)
+  );
+  CREATE TABLE IF NOT EXISTS net_seen (      -- أول وآخر مرة موبايل الموظف اتصل من إنترنت الشركة بكل يوم
+    employee_id INTEGER NOT NULL, work_date TEXT NOT NULL,
+    first_seen TEXT NOT NULL, last_seen TEXT NOT NULL, source TEXT,
+    PRIMARY KEY (employee_id, work_date)
+  );
   CREATE TABLE IF NOT EXISTS changes (       -- سجل تغييرات الموظفين والرواتب
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     at TEXT NOT NULL DEFAULT (datetime('now')),
@@ -129,6 +142,7 @@ const DEFAULT_SETTINGS = {
   remind_before: '10',      // تنبيه قبل بداية الدوام بكم دقيقة
   remind_late: '15',        // تنبيه ثاني إذا ما بصم بعد بداية الدوام بكم دقيقة
   remind_out_after: '10',   // تنبيه الانصراف بعد نهاية الدوام بكم دقيقة
+  wifi_detect: '1',         // نسجّل إذا موبايل الموظف اتصل من إنترنت الشركة وهو ما باصم، حتى المدير يعتمده
 };
 for (const [k, v] of Object.entries(DEFAULT_SETTINGS)) {
   db.prepare('INSERT OR IGNORE INTO settings(key, value) VALUES (?, ?)').run(k, v);
@@ -210,7 +224,7 @@ function monthRange(month) {
 }
 
 // حساب يوم واحد لموظف
-function dayInfo(emp, date, rec, leave, s, today) {
+function dayInfo(emp, date, rec, leave, s, today, seen) {
   emp = withShift(emp);
   const weekend = s.weekend_days.split(',').filter(Boolean).map(Number);
   const isWeekend = weekend.includes(new Date(date + 'T00:00:00Z').getUTCDay());
@@ -221,6 +235,7 @@ function dayInfo(emp, date, rec, leave, s, today) {
     in_offline: !!rec?.in_offline, in_synced_at: rec?.in_synced_at || null,
     out_offline: !!rec?.out_offline, out_synced_at: rec?.out_synced_at || null,
     in_manual: !!rec?.in_manual, out_manual: !!rec?.out_manual, manual_note: rec?.manual_note || '',
+    net_seen: seen?.first_seen || null, net_last_seen: seen?.last_seen || null, // كان على وايفاي الشركة
   };
   if (r.check_in && r.check_out) r.worked_minutes = Math.max(0, toMin(r.check_out) - toMin(r.check_in));
   if (r.check_in) {
@@ -249,7 +264,9 @@ function employeeDays(emp, from, to) {
     .all(emp.id, from, to).map((r) => [r.work_date, r]));
   const leaves = new Map(db.prepare('SELECT * FROM leaves WHERE employee_id = ? AND leave_date BETWEEN ? AND ?')
     .all(emp.id, from, to).map((r) => [r.leave_date, r]));
-  return datesBetween(from, to).map((d) => dayInfo(emp, d, recs.get(d), leaves.get(d), s, today));
+  const seen = new Map(db.prepare('SELECT * FROM net_seen WHERE employee_id = ? AND work_date BETWEEN ? AND ?')
+    .all(emp.id, from, to).map((r) => [r.work_date, r]));
+  return datesBetween(from, to).map((d) => dayInfo(emp, d, recs.get(d), leaves.get(d), s, today, seen.get(d)));
 }
 
 // كشف الراتب الشهري (نفس طريقة ملف الإكسل)
@@ -309,7 +326,30 @@ const publicEmp = (e0) => { const e = withShift(e0); return {
   salary: e.salary, shift_start: e.shift_start, shift_end: e.shift_end,
   overtime_after: e.overtime_after, active: e.active, leave_opening: Number(e.leave_opening || 0),
   leave_balance: leaveBalance(e, nowParts().date.slice(0, 7)).balance, device_bound: !!e.device_id, device_at: e.device_at || null,
+  push_count: db.prepare('SELECT COUNT(*) AS c FROM push_subs WHERE employee_id = ?').get(e.id).c,
 }; };
+
+// ---------- شبكة الشركة (الوايفاي) ----------
+// المتصفح ما يگدر يعرف اسم الوايفاي، بس السيرفر يشوف عنوان الإنترنت اللي جا منه الطلب.
+// إذا الموبايل على وايفاي الشركة، يطلع بعنوان إنترنت الشركة. IPv6 ناخذ أول 64 بت (الشبكة) لأن كل جهاز إله عنوان.
+function netOf(ip) {
+  ip = String(ip || '').trim().replace(/^::ffff:/i, '');
+  if (!ip) return '';
+  if (!ip.includes(':')) return ip;
+  const [head, tail = ''] = ip.split('::');
+  const h = head ? head.split(':') : [], t = tail ? tail.split(':') : [];
+  const full = [...h, ...Array(Math.max(0, 8 - h.length - t.length)).fill('0'), ...t];
+  return full.slice(0, 4).map((x) => (parseInt(x, 16) || 0).toString(16)).join(':') + '::/64';
+}
+const isCompanyNet = (net) => !!net && !!db.prepare('SELECT 1 FROM company_nets WHERE net = ?').get(net);
+// نسجّل إن الموظف كان على شبكة الشركة هسه (أول وآخر وقت باليوم)
+function noteSeen(emp, ip, source) {
+  if (getSettings().wifi_detect !== '1' || !isCompanyNet(netOf(ip))) return false;
+  const { date, time } = nowParts();
+  db.prepare(`INSERT INTO net_seen(employee_id, work_date, first_seen, last_seen, source) VALUES (?, ?, ?, ?, ?)
+    ON CONFLICT(employee_id, work_date) DO UPDATE SET last_seen = excluded.last_seen`).run(emp.id, date, time, time, source);
+  return true;
+}
 
 // ---------- قفل الجهاز ----------
 // يرجع رسالة خطأ إذا الجهاز مو مسموح لهذا الموظف، أو يربط الجهاز إذا الحساب بعده مو مربوط
@@ -372,6 +412,7 @@ function auth(kind) {
       const emp = db.prepare('SELECT * FROM employees WHERE id = ? AND active = 1').get(s.employee_id);
       if (!emp) return res.status(401).json({ error: 'الحساب موقوف' });
       req.emp = emp;
+      req.onCompanyNet = noteSeen(emp, req.ip, 'app');
     }
     req.token = token;
     next();
@@ -460,6 +501,7 @@ app.get('/api/me', auth('employee'), (req, res) => {
     employee: publicEmp(req.emp), today: p.days.find((d) => d.work_date === date), date,
     month, summary: p.summary, days: p.days.filter((d) => d.work_date <= date).reverse(),
     location_required: !!(s.location_lat && s.location_lng), company_name: s.company_name,
+    on_company_net: !!req.onCompanyNet,
   });
 });
 
@@ -500,6 +542,12 @@ function punchPayload(emp, action, date, time, offline, syncedAt, dist) {
     shift: `${e.shift_start} - ${e.shift_end}`, late_minutes: late, offline, synced_at: offline ? syncedAt : null,
     distance_m: dist == null ? null : Math.round(dist), text,
   };
+}
+// بصمة صحيحة من داخل الموقع (مو بدون نت): عنوانها مرشّح يكون إنترنت الشركة
+function learnNet(req, emp, offline, dist, date) {
+  const net = netOf(req.ip);
+  if (offline || dist == null || !net) return;
+  db.prepare('INSERT OR IGNORE INTO punch_nets(net, employee_id, work_date) VALUES (?, ?, ?)').run(net, emp.id, date);
 }
 app.post('/api/punch', auth('employee'), (req, res) => {
   const { action, lat, lng, offline_at, queued } = req.body;
@@ -544,6 +592,7 @@ app.post('/api/punch', auth('employee'), (req, res) => {
       db.prepare('INSERT INTO attendance(employee_id, work_date, check_in, in_lat, in_lng, in_distance, in_offline, in_synced_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
         .run(emp.id, date, time, la, ln, dist, offline ? 1 : 0, offline ? syncedAt : null);
     }
+    learnNet(req, emp, offline, dist, date);
     sendWebhook(punchPayload(emp, 'in', date, time, offline, syncedAt, dist));
     return res.json({ ok: true, message: `أهلاً ${emp.name}، تم تسجيل حضورك الساعة ${time.slice(0, 5)}${tag}` });
   }
@@ -554,6 +603,7 @@ app.post('/api/punch', auth('employee'), (req, res) => {
     if (time < rec.check_in) return res.status(400).json({ error: 'وقت الانصراف قبل وقت الحضور' });
     db.prepare('UPDATE attendance SET check_out = ?, out_lat = ?, out_lng = ?, out_distance = ?, out_offline = ?, out_synced_at = ? WHERE id = ?')
       .run(time, la, ln, dist, offline ? 1 : 0, offline ? syncedAt : null, rec.id);
+    learnNet(req, emp, offline, dist, date);
     sendWebhook(punchPayload(emp, 'out', date, time, offline, syncedAt, dist));
     return res.json({ ok: true, message: `مع السلامة ${emp.name}، تم تسجيل انصرافك الساعة ${time.slice(0, 5)}${tag}` });
   }
@@ -636,6 +686,35 @@ app.put('/api/admin/attendance', admin, (req, res) => {
   }
   logChange('admin', emp, `تعديل بصمة يوم ${date}`, oldV, newV);
   res.json({ ok: true, day: employeeDays(emp, date, date)[0] });
+});
+// شبكة الشركة: العناوين المعتمدة + المقترحة من البصمات الصحيحة
+app.get('/api/admin/nets', admin, (req, res) => {
+  const saved = db.prepare('SELECT * FROM company_nets ORDER BY added_at').all();
+  const since = nowParts(new Date(Date.now() - 30 * 864e5)).date;
+  const candidates = db.prepare(`SELECT net, COUNT(DISTINCT employee_id) AS employees, COUNT(DISTINCT work_date) AS days, MAX(work_date) AS last_date
+    FROM punch_nets WHERE work_date >= ? AND net NOT IN (SELECT net FROM company_nets) GROUP BY net ORDER BY employees DESC, days DESC LIMIT 10`).all(since);
+  res.json({ current: netOf(req.ip), saved, candidates });
+});
+app.post('/api/admin/nets', admin, (req, res) => {
+  const net = String(req.body.net || netOf(req.ip)).trim();
+  if (!/^[0-9a-f.:/]{3,45}$/i.test(net)) return res.status(400).json({ error: 'العنوان غير صحيح' });
+  db.prepare('INSERT OR IGNORE INTO company_nets(net) VALUES (?)').run(net);
+  logChange('admin', null, 'إضافة عنوان إنترنت الشركة', null, net);
+  res.json({ ok: true });
+});
+app.delete('/api/admin/nets', admin, (req, res) => {
+  const net = String(req.body.net || '');
+  if (db.prepare('DELETE FROM company_nets WHERE net = ?').run(net).changes) logChange('admin', null, 'حذف عنوان إنترنت الشركة', net, null);
+  res.json({ ok: true });
+});
+// إشعار تجربة لموظف: حتى المدير يعرف إذا الإشعارات توصل لموبايله
+app.post('/api/admin/push-test/:id', admin, async (req, res) => {
+  const emp = db.prepare('SELECT * FROM employees WHERE id = ?').get(Number(req.params.id));
+  if (!emp) return res.status(404).json({ error: 'الموظف مو موجود' });
+  const r = await sendPush(emp.id, 'إشعار تجربة 🔔', 'إذا وصلك هذا، التذكيرات شغّالة على موبايلك.');
+  if (!r.total) return res.status(400).json({ error: `${emp.name} ما مفعّل الإشعارات. خلّيه يفتح البرنامج ويضغط «تفعيل التنبيهات».` });
+  if (!r.sent) return res.status(400).json({ error: `ما وصل. اشتراك إشعارات ${emp.name} انتهى، خلّيه يفتح البرنامج ويفعّل التنبيهات من جديد.` });
+  res.json({ ok: true, sent: r.sent });
 });
 app.get('/api/admin/changes', admin, (req, res) => {
   res.json(db.prepare('SELECT * FROM changes ORDER BY id DESC LIMIT 200').all());
@@ -977,6 +1056,7 @@ app.put('/api/admin/settings', admin, (req, res) => {
     s[k] = String(Number(b[k]));
   }
   if (b.device_lock !== undefined) s.device_lock = b.device_lock ? '1' : '0';
+  if (b.wifi_detect !== undefined) s.wifi_detect = b.wifi_detect ? '1' : '0';
   if (b.webhook_url !== undefined) {
     const u = String(b.webhook_url).trim();
     if (u && !/^https?:\/\/[^\s]+$/.test(u)) return res.status(400).json({ error: 'رابط n8n لازم يبدي بـ http:// أو https://' });
@@ -1024,7 +1104,17 @@ app.post('/api/me/push', auth('employee'), async (req, res) => {
   }
   db.prepare('INSERT OR REPLACE INTO push_subs(employee_id, endpoint, data) VALUES (?, ?, ?)')
     .run(req.emp.id, sub.endpoint, JSON.stringify(sub));
+  if (req.body.silent) return res.json({ ok: true });
   await sendPush(req.emp.id, 'تم تفعيل التنبيهات ✅', 'راح نذكّرك بالبصمة قبل الدوام وبعد نهايته.');
+  res.json({ ok: true });
+});
+// الموبايل يدز هذا لحاله لما يوصله إشعار (حتى لو البرنامج مسدود). نعرف الموظف من اشتراك الإشعارات،
+// ونشوف إذا الموبايل هسه على إنترنت الشركة
+app.post('/api/push/ping', (req, res) => {
+  const endpoint = String((req.body || {}).endpoint || '');
+  const sub = endpoint ? db.prepare('SELECT employee_id FROM push_subs WHERE endpoint = ?').get(endpoint) : null;
+  const emp = sub ? db.prepare('SELECT * FROM employees WHERE id = ? AND active = 1').get(sub.employee_id) : null;
+  if (emp) noteSeen(emp, req.ip, 'push');
   res.json({ ok: true });
 });
 app.get('/api/me/push', auth('employee'), (req, res) => {
@@ -1036,13 +1126,15 @@ async function sendPush(employeeId, title, body) {
   let sent = 0;
   for (const s of subs) {
     try {
-      await webpush.sendNotification(JSON.parse(s.data), JSON.stringify({ title, body, url: '/' }), { TTL: 3600 });
+      // urgency high: الأندرويد ما يأجّل الإشعار لما يكون الموبايل نايم (توفير البطارية)
+      await webpush.sendNotification(JSON.parse(s.data), JSON.stringify({ title, body, url: '/', ping: true }), { TTL: 4 * 3600, urgency: 'high' });
       sent++;
     } catch (e) {
       if (e.statusCode === 404 || e.statusCode === 410) db.prepare('DELETE FROM push_subs WHERE id = ?').run(s.id);
+      else console.error('push failed:', e.statusCode || e.message);
     }
   }
-  return sent;
+  return { sent, total: subs.length };
 }
 
 // يفحص كل دقيقة منو يحتاج تذكير
@@ -1074,6 +1166,19 @@ async function reminderTick() {
       if (logged.run(e.id, date, kind).changes) await sendPush(e.id, title, body);
     }
   }
+  // موبايله اتصل من وايفاي الشركة بس ما بصم: نذكّره هو، ونبلّغ المدير (n8n) مرة وحدة باليوم
+  if (s.wifi_detect !== '1') return;
+  const seen = db.prepare(`SELECT e.*, n.first_seen FROM employees e JOIN net_seen n ON n.employee_id = e.id AND n.work_date = ?
+    WHERE e.active = 1 AND NOT EXISTS (SELECT 1 FROM leaves l WHERE l.employee_id = e.id AND l.leave_date = ?)
+    AND NOT EXISTS (SELECT 1 FROM attendance a WHERE a.employee_id = e.id AND a.work_date = ? AND a.check_in IS NOT NULL)`).all(date, date, date);
+  for (const e0 of seen) {
+    const e = withShift(e0);
+    if (now < toMin(e.shift_start) + Number(s.remind_late) + 5 || now >= toMin(e.shift_end)) continue;
+    if (!logged.run(e.id, date, 'net_seen').changes) continue;
+    await sendPush(e.id, 'إنت بالشركة وما بصمت! 📶', 'موبايلك على وايفاي الشركة بس حضورك مو مسجّل. افتح البرنامج وبصم.');
+    sendWebhook({ event: 'net_seen', employee_name: e.name, username: e.username, department: e.department || '', date, time: e.first_seen.slice(0, 5),
+      text: `${e.name} ما بصم حضور، بس موبايله كان على وايفاي الشركة من الساعة ${e.first_seen.slice(0, 5)}. تگدر تعتمد حضوره من صفحة الإدارة.` });
+  }
 }
 
 if (require.main === module) {
@@ -1084,4 +1189,4 @@ if (require.main === module) {
   const purge = () => db.prepare('DELETE FROM sessions WHERE expires < ?').run(Date.now());
   purge(); setInterval(purge, 6 * 3600 * 1000);
 }
-module.exports = { app, db, distanceM, nowParts, reminderTick, loginLimiter, report, payroll, activeEmployees, getSettings };
+module.exports = { app, db, distanceM, nowParts, reminderTick, netOf, loginLimiter, report, payroll, activeEmployees, getSettings };
