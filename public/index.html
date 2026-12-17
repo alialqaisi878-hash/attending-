@@ -38,6 +38,7 @@
       </div>
       <div class="msg" id="msg"></div>
       <div class="msg err" id="offlineBar" style="display:none"></div>
+      <div class="msg err" id="wifiBar" style="display:none">📶 موبايلك على وايفاي الشركة بس حضورك مو مسجّل اليوم. اضغط «تسجيل حضور».</div>
       <p class="muted" id="todayLine" style="margin-bottom:0"></p>
       <p class="muted" id="locNote" style="margin:6px 0 0"></p>
     </div>
@@ -186,6 +187,7 @@ async function loadHome() {
   const t = d.today;
   $('todayLine').textContent = `اليوم: ${t.status} · الحضور ${t5(t.check_in)} · الانصراف ${t5(t.check_out)}`;
   applyQueueToButtons(t); showOfflineBar();
+  $('wifiBar').style.display = d.on_company_net && !t.check_in && !queue().some((p) => p.action === 'in') && /لم يسجّل|غائب/.test(t.status) ? 'block' : 'none';
   $('locNote').textContent = d.location_required ? 'البصمة مسموحة بس داخل مكان العمل، ولازم تسمح للمتصفح يوصل لموقعك.' : '';
   $('sPresent').textContent = s.present_days; $('sLate').textContent = s.late_days; $('sAbsent').textContent = s.absent_days;
   $('sLeave').textContent = s.paid_leave_days; $('sUnpaid').textContent = s.unpaid_leave_days; $('sOT').textContent = hrs(s.overtime_minutes);
@@ -250,7 +252,11 @@ async function refreshPush() {
     return;
   }
   const sub = await swReg.pushManager.getSubscription();
-  if (sub && Notification.permission === 'granted') { $('pushBtn').textContent = 'التنبيهات مفعّلة ✅'; $('pushBtn').disabled = true; }
+  if (sub && Notification.permission === 'granted') {
+    $('pushBtn').textContent = 'التنبيهات مفعّلة ✅'; $('pushBtn').disabled = true;
+    // نرجع ندز الاشتراك للسيرفر بصمت: إذا انمسح من السيرفر أو تغيّر، التذكيرات ترجع توصل بدون ما الموظف يسوي شي
+    if (store.get('emp_token')) api('/api/me/push', { method: 'POST', body: JSON.stringify({ subscription: sub.toJSON(), silent: true }) }).catch(() => {});
+  }
 }
 $('pushBtn').onclick = async () => {
   try {

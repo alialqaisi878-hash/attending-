@@ -339,3 +339,53 @@ test('hardening: sessions stored hashed, health, CSP, gzip pages, push only to h
   assert.equal((await put('/api/admin/employees/' + id, { name: 'تغيّر', reset_device: true }, at)).status, 403);
   assert.equal(db.prepare('SELECT name FROM employees WHERE id = ?').get(id).name, 'بوش');
 });
+
+test('company wifi: learn, detect, show to admin, ping from push', async () => {
+  const { netOf } = require('../server');
+  assert.equal(netOf('::ffff:5.6.7.8'), '5.6.7.8');
+  assert.equal(netOf('2a02:1:2:3:aaaa:bbbb:cccc:dddd'), '2a02:1:2:3::/64');
+  assert.equal(netOf('2a02:1::5'), '2a02:1:0:0::/64');
+  const ip = (v) => ({ 'X-Forwarded-For': v });
+  const req = (method, u, b, t, h) => fetch(base + u, { method, headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + (t || ''), ...h }, body: b ? JSON.stringify(b) : undefined });
+  await post('/api/admin/employees', { username: 'wifi1', name: 'سجاد', password: 'pass1234' }, adminToken);
+  await post('/api/admin/employees', { username: 'wifi2', name: 'حيدر', password: 'pass1234' }, adminToken);
+  const t1 = (await (await post('/api/login', { username: 'wifi1', password: 'pass1234' })).json()).token;
+  const t2 = (await (await post('/api/login', { username: 'wifi2', password: 'pass1234' })).json()).token;
+  // a valid in-fence punch from the company line makes it a suggestion
+  await put('/api/admin/settings', { location_lat: 33.3152, location_lng: 44.3661, location_radius: 100 }, adminToken);
+  assert.ok((await req('POST', '/api/punch', { action: 'in', lat: 33.3155, lng: 44.3663 }, t2, ip('9.9.9.9'))).ok);
+  await put('/api/admin/settings', { location_lat: '', location_lng: '' }, adminToken);
+  let nets = await (await req('GET', '/api/admin/nets', null, adminToken, ip('9.9.9.9'))).json();
+  assert.equal(nets.current, '9.9.9.9'); assert.equal(nets.saved.length, 0);
+  assert.ok(nets.candidates.some((c) => c.net === '9.9.9.9'));
+  // not a company net yet: nothing recorded
+  assert.equal((await (await req('GET', '/api/me', null, t1, ip('9.9.9.9'))).json()).on_company_net, false);
+  assert.equal((await req('POST', '/api/admin/nets', {}, t1, ip('9.9.9.9'))).status, 401); // employees can't add
+  assert.ok((await req('POST', '/api/admin/nets', {}, adminToken, ip('9.9.9.9'))).ok);   // admin on the wifi saves it
+  nets = await get('/api/admin/nets', adminToken);
+  assert.equal(nets.saved[0].net, '9.9.9.9'); assert.ok(!nets.candidates.some((c) => c.net === '9.9.9.9'));
+  // opening the app from home: not seen; from the company wifi: seen
+  assert.equal((await (await req('GET', '/api/me', null, t1, ip('1.1.1.1'))).json()).on_company_net, false);
+  const me = await (await req('GET', '/api/me', null, t1, ip('9.9.9.9'))).json();
+  assert.equal(me.on_company_net, true);
+  const today = await get('/api/admin/today', adminToken);
+  const row = today.rows.find((r) => r.username === 'wifi1');
+  assert.ok(row.net_seen); assert.equal(row.check_in, null);
+  // the phone pings when a reminder arrives, found by its push subscription
+  const id1 = db.prepare("SELECT id FROM employees WHERE username = 'wifi1'").get().id;
+  db.prepare('DELETE FROM net_seen WHERE employee_id = ?').run(id1);
+  db.prepare('INSERT INTO push_subs(employee_id, endpoint, data) VALUES (?, ?, ?)').run(id1, 'https://push.example/abc', '{}');
+  assert.ok((await req('POST', '/api/push/ping', { endpoint: 'https://push.example/zzz' }, null, ip('9.9.9.9'))).ok); // unknown: ignored
+  assert.equal(db.prepare('SELECT COUNT(*) c FROM net_seen WHERE employee_id = ?').get(id1).c, 0);
+  assert.ok((await req('POST', '/api/push/ping', { endpoint: 'https://push.example/abc' }, null, ip('9.9.9.9'))).ok);
+  assert.equal(db.prepare('SELECT source FROM net_seen WHERE employee_id = ?').get(id1).source, 'push');
+  assert.equal((await get('/api/admin/employees', adminToken)).find((e) => e.id === id1).push_count, 1);
+  // switched off: not recorded
+  db.prepare('DELETE FROM net_seen WHERE employee_id = ?').run(id1);
+  await put('/api/admin/settings', { wifi_detect: false }, adminToken);
+  assert.equal((await (await req('GET', '/api/me', null, t1, ip('9.9.9.9'))).json()).on_company_net, false);
+  await put('/api/admin/settings', { wifi_detect: true }, adminToken);
+  assert.ok((await req('DELETE', '/api/admin/nets', { net: '9.9.9.9' }, adminToken)).ok);
+  assert.equal((await get('/api/admin/nets', adminToken)).saved.length, 0);
+  db.prepare('DELETE FROM push_subs WHERE employee_id = ?').run(id1);
+});

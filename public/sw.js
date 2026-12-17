@@ -1,5 +1,5 @@
 // خدمة الإشعارات
-const CACHE = 'attendance-v15';
+const CACHE = 'attendance-v16';
 const SHELL = ['/', '/index.html', '/style.css', '/common.js', '/icon.svg', '/manifest.json'];
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
@@ -32,10 +32,15 @@ self.addEventListener('fetch', (e) => {
 self.addEventListener('push', (e) => {
   let d = {};
   try { d = e.data.json(); } catch (x) { d = { title: 'الحضور والانصراف', body: e.data ? e.data.text() : '' }; }
-  e.waitUntil(self.registration.showNotification(d.title || 'الحضور والانصراف', {
+  const show = self.registration.showNotification(d.title || 'الحضور والانصراف', {
     body: d.body || '', icon: '/icon.svg', badge: '/icon.svg', dir: 'rtl', lang: 'ar', data: { url: d.url || '/' },
     tag: 'attendance', renotify: true,
-  }));
+  });
+  // نخبر السيرفر إن الموبايل صاحي هسه: إذا كان على وايفاي الشركة ينحسب «موجود على الشبكة» حتى لو ما فتح البرنامج
+  const ping = !d.ping ? Promise.resolve() : self.registration.pushManager.getSubscription().then((sub) => sub && fetch('/api/push/ping', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ endpoint: sub.endpoint }),
+  })).catch(() => {});
+  e.waitUntil(Promise.all([show, ping]));
 });
 self.addEventListener('notificationclick', (e) => {
   e.notification.close();

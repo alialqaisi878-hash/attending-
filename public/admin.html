@@ -132,6 +132,12 @@
         <p class="muted" id="locView"></p>
         <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="sDeviceLock" style="width:auto"> كل موظف يبصم من تلفونه بس (قفل الجهاز)</label>
         <p class="muted" style="margin-top:4px">الحساب ينربط بأول تلفون يدخل منه، وتلفون واحد ما يبصم لحسابين. إذا موظف غيّر تلفونه، فك الربط من صفحة الموظفين.</p>
+        <h3>وايفاي الشركة (للي ينسى يبصم)</h3>
+        <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="sWifi" style="width:auto"> سجّل إذا موبايل الموظف كان على وايفاي الشركة وهو ما باصم</label>
+        <p class="muted" style="margin-top:4px">لما يوصل تذكير للموظف أو يفتح البرنامج، نشوف إذا موبايله متصل من إنترنت الشركة. إذا ما بصم، يطلعلك «📶 كان على شبكة الشركة» مع زر «اعتمد الحضور»، ويوصله تذكير إنه بالشركة وما بصم. ما ينحسب حضور إلا إذا انت اعتمدته.</p>
+        <div id="netBox" class="muted"></div>
+        <button class="secondary" style="width:100%;margin-top:8px" id="netAddMine">📶 أنا هسه بالشركة على الوايفاي: احفظ إنترنتها</button>
+        <div class="msg" id="netMsg"></div>
         <h3>عام</h3>
         <label>اسم الشركة (يطلع بفورمة الراتب)</label><input id="sCompany">
         <h3>الرواتب</h3>
@@ -259,6 +265,7 @@ document.querySelectorAll('.tabs button').forEach((b) => b.onclick = () => {
 });
 
 const offTag = (off, at) => off ? ` <span class="badge b-offline" title="وصلت للسيرفر: ${esc(at)}">بصمة بدون نت · وصلت ${esc(at)}</span>` : '';
+const netTag = (r) => (!r.check_in && r.net_seen && !/إجازة|عطلة/.test(r.status)) ? ` <span class="badge b-net" title="موبايله اتصل من وايفاي الشركة من ${t5(r.net_seen)} لحد ${t5(r.net_last_seen)}">📶 كان على شبكة الشركة ${t5(r.net_seen)}</span>` : '';
 const manTag = (m, note) => m ? ` <span class="badge b-manual" title="${esc(note || 'عدّلها المدير')}">✏️ معدّلة</span>` : '';
 let shownRows = [];
 function attendanceRows(rows, withDate) {
@@ -267,7 +274,7 @@ function attendanceRows(rows, withDate) {
   const dept = rows.some((r) => r.department); // عمود القسم بس إذا أكو أقسام، حتى الجدول ما يطول على الموبايل
   return `<tr>${withDate ? '<th>التاريخ</th>' : ''}<th>الاسم</th><th>الحالة</th>${dept ? '<th>القسم</th>' : ''}<th>الحضور</th><th>الانصراف</th><th>التأخير</th><th>ساعات العمل</th><th>أوفر تايم</th>${canEdit ? '<th></th>' : ''}</tr>` +
     rows.map((r, i) => `<tr>${withDate ? `<td>${r.work_date}</td>` : ''}<td>${esc(r.name)}</td><td>${badge(r.status)}</td>${dept ? `<td>${esc(r.department)}</td>` : ''}
-      <td>${t5(r.check_in)}${mapLink(r.in_lat, r.in_lng)}${offTag(r.in_offline, r.in_synced_at)}${manTag(r.in_manual, r.manual_note)}</td><td>${t5(r.check_out)}${mapLink(r.out_lat, r.out_lng)}${offTag(r.out_offline, r.out_synced_at)}${manTag(r.out_manual, r.manual_note)}</td>
+      <td>${t5(r.check_in)}${mapLink(r.in_lat, r.in_lng)}${offTag(r.in_offline, r.in_synced_at)}${manTag(r.in_manual, r.manual_note)}${netTag(r)}${canEdit && netTag(r) ? ` <button class="small-btn" onclick="approveSeen(${i})">اعتمد الحضور</button>` : ''}</td><td>${t5(r.check_out)}${mapLink(r.out_lat, r.out_lng)}${offTag(r.out_offline, r.out_synced_at)}${manTag(r.out_manual, r.manual_note)}</td>
       <td>${r.late_minutes ? r.late_minutes + ' د' : '—'}</td><td>${hrs(r.worked_minutes)}</td>
       <td>${r.overtime_minutes ? hrs(r.overtime_minutes) : '—'}</td>
       ${canEdit ? `<td>${r.status === 'لم يأتِ بعد' ? '' : `<button class="secondary small-btn" onclick="editPunch(${i})">✏️ تعديل</button>`}</td>` : ''}</tr>`).join('');
@@ -283,6 +290,12 @@ window.editPunch = (i) => {
   $('puOut').value = punchRow.check_out ? punchRow.check_out.slice(0, 5) : '';
   $('puNote').value = punchRow.manual_note || '';
   $('puMsg').className = 'msg'; $('punchDlg').showModal();
+};
+// اعتماد حضور موظف نسى يبصم بس موبايله كان على وايفاي الشركة: يفتح نافذة التعديل جاهزة بوقت أول اتصال
+window.approveSeen = (i) => {
+  editPunch(i);
+  $('puIn').value = punchRow.net_seen.slice(0, 5);
+  $('puNote').value = `اعتمدها المدير: موبايله كان على وايفاي الشركة من ${punchRow.net_seen.slice(0, 5)}`;
 };
 $('puCancel').onclick = () => $('punchDlg').close();
 $('puClear').onclick = () => { $('puIn').value = ''; $('puOut').value = ''; };
@@ -312,11 +325,12 @@ async function loadEmployees() {
       (sel.dataset.allstaff ? '<option value="all">كل الموظفين (عطلة للكل)</option>' : '');
     if (v) sel.value = v;
   });
-  $('empTable').innerHTML = '<tr><th>الاسم</th><th>المستخدم</th><th>القسم</th><th>الراتب</th><th>الدوام</th><th>الإضافي من</th><th>رصيد الإجازات</th><th>الجهاز</th><th>الحالة</th><th></th></tr>' +
+  $('empTable').innerHTML = '<tr><th>الاسم</th><th>المستخدم</th><th>القسم</th><th>الراتب</th><th>الدوام</th><th>الإضافي من</th><th>رصيد الإجازات</th><th>الجهاز</th><th>التنبيهات</th><th>الحالة</th><th></th></tr>' +
     employees.map((e) => `<tr><td>${esc(e.name)}</td><td dir="ltr">${esc(e.username)}</td><td>${esc(e.department)}</td><td>${money(e.salary)}</td>
       <td><bdi dir="ltr">${esc(e.shift_name)}</bdi></td><td>${e.overtime_after}</td>
       <td style="${e.leave_balance <= 0 ? 'color:var(--red)' : ''}">${e.leave_balance} يوم</td>
       <td>${e.device_bound ? '📱 مربوط' + (role === 'admin' ? ' <button class="secondary small-btn" onclick="resetDevice(' + e.id + ')">فك الربط</button>' : '') : '<span class="muted">ينربط بأول دخول</span>'}</td>
+      <td>${e.push_count ? '🔔 مفعّلة' + (role === 'admin' ? ` <button class="secondary small-btn" onclick="pushTest(${e.id})">جرّب</button>` : '') : '<span style="color:var(--red)">🔕 مو مفعّلة</span>'}</td>
       <td>${e.active ? 'فعّال' : 'موقوف'}</td>
       <td><button class="secondary small-btn" onclick="editEmp(${e.id})">تعديل</button>
       <button class="secondary small-btn" onclick="toggleEmp(${e.id}, ${e.active ? 0 : 1})">${e.active ? 'إيقاف' : 'تفعيل'}</button></td></tr>`).join('');
@@ -353,6 +367,10 @@ window.resetDevice = async (id) => {
   if (!confirm(`تفك ربط تلفون ${e.name}؟ أول تلفون يسجل منه بعدين راح ينربط بحسابه.`)) return;
   await api('/api/admin/employees/' + id, { method: 'PUT', body: JSON.stringify({ reset_device: true }) }); loadEmployees();
 };
+window.pushTest = async (id) => {
+  try { await api('/api/admin/push-test/' + id, { method: 'POST' }); alert('انرسل إشعار تجربة ✅ اسأل الموظف إذا وصله.'); loadEmployees(); }
+  catch (e) { alert(e.message); loadEmployees(); }
+};
 window.toggleEmp = async (id, active) => { await api('/api/admin/employees/' + id, { method: 'PUT', body: JSON.stringify({ active }) }); loadEmployees(); };
 
 // ----- الإجازات -----
@@ -363,6 +381,7 @@ async function loadLeaves() {
   $('absentTable').innerHTML = abs.length ? '<tr><th>الموظف</th><th>أيام الغياب</th></tr>' + groupBy(abs).map(([id, rows]) =>
     `<tr><td>${esc(rows[0].name)}${balTag(id)}${rows.length > 1 ? `<br><button class="secondary small-btn" style="margin-top:6px" onclick="paidLeave(${id}, '${rows.map((r) => r.work_date).join(',')}')">كلها إجازة مدفوعة (${rows.length})</button>` : ''}</td>
      <td>${rows.map((r) => `<span style="display:inline-flex;gap:6px;align-items:center;margin:3px 0 3px 12px">${r.work_date.slice(5)} ${DAYS[new Date(r.work_date + 'T00:00:00Z').getUTCDay()]}
+       ${r.net_seen ? `<span class="badge b-net">📶 كان بالشركة ${t5(r.net_seen)}</span><button class="small-btn" onclick="approveAbsent(${id}, '${r.work_date}', '${t5(r.net_seen)}')">اعتمد حضور ${t5(r.net_seen)}</button>` : ''}
        <button class="small-btn" onclick="paidLeave(${id}, '${r.work_date}')">إجازة مدفوعة</button></span>`).join('')}</td></tr>`).join('')
     : '<tr><td>ما كو غياب بهذا الشهر 👍</td></tr>';
   $('leaveTable').innerHTML = list.length ? '<tr><th>التاريخ</th><th>الموظف</th><th>النوع</th><th>ملاحظة</th><th></th></tr>' + list.map((l) =>
@@ -385,6 +404,14 @@ function groupBy(rows) {
 }
 const balOf = (id) => (employees.find((e) => e.id === Number(id)) || {}).leave_balance ?? 0;
 const balTag = (id) => { const b = balOf(id); return `<br><span class="muted" style="${b <= 0 ? 'color:var(--red)' : ''}">رصيد الإجازات: ${b} يوم</span>`; };
+window.approveAbsent = async (id, date, time) => {
+  const e = employees.find((x) => x.id === Number(id));
+  if (!confirm(`تعتمد حضور ${e ? e.name : ''} يوم ${date} الساعة ${time}؟ (موبايله كان على وايفاي الشركة بهذا الوقت، والانصراف يبقى فارغ تگدر تعدّله من التقارير)`)) return;
+  try {
+    await api('/api/admin/attendance', { method: 'PUT', body: JSON.stringify({ employee_id: id, date, check_in: time, check_out: '', note: `اعتمدها المدير: موبايله كان على وايفاي الشركة من ${time}` }) });
+    loadLeaves();
+  } catch (x) { alert(x.message); }
+};
 window.paidLeave = async (id, dates) => {
   const n = dates.split(',').length, b = balOf(id);
   if (n > b && !confirm(`رصيد هذا الموظف ${b} يوم بس، وراح يصير ${b - n}. تريد تسجلها إجازة مدفوعة بكل الأحوال؟`)) return;
@@ -555,7 +582,8 @@ function showLoc() {
 async function loadSettings() {
   settings = await api('/api/admin/settings');
   $('sLat').value = settings.location_lat; $('sLng').value = settings.location_lng; $('sRadius').value = settings.location_radius;
-  $('sCompany').value = settings.company_name; $('sAllowance').value = settings.late_allowance; $('sLateRate').value = settings.late_hour_rate; $('sOTRate').value = settings.overtime_hour_rate; $('sMonthDays').value = settings.month_days; $('sWebhook').value = settings.webhook_url || ''; $('sLeaveMonthly').value = settings.leave_monthly; $('sLeaveStart').value = settings.leave_start_month; $('sDeviceLock').checked = settings.device_lock === '1';
+  $('sCompany').value = settings.company_name; $('sAllowance').value = settings.late_allowance; $('sLateRate').value = settings.late_hour_rate; $('sOTRate').value = settings.overtime_hour_rate; $('sMonthDays').value = settings.month_days; $('sWebhook').value = settings.webhook_url || ''; $('sLeaveMonthly').value = settings.leave_monthly; $('sLeaveStart').value = settings.leave_start_month; $('sDeviceLock').checked = settings.device_lock === '1'; $('sWifi').checked = settings.wifi_detect === '1';
+  loadNets();
   api('/api/admin/changes').then((list) => {
     const fmt = (at) => new Date(at.replace(' ', 'T') + 'Z').toLocaleString('en-GB', { timeZone: 'Asia/Baghdad', dateStyle: 'short', timeStyle: 'short' });
     $('changesTable').innerHTML = list.length ? '<tr><th>الوقت</th><th>منو</th><th>الموظف</th><th>التغيير</th><th>كان</th><th>صار</th></tr>' + list.map((c) =>
@@ -570,6 +598,23 @@ async function loadSettings() {
   showLoc(); loadShifts();
 }
 $('sLat').oninput = $('sLng').oninput = showLoc;
+// ----- وايفاي الشركة -----
+async function loadNets() {
+  const d = await api('/api/admin/nets');
+  const isSaved = d.saved.some((n) => n.net === d.current);
+  $('netBox').innerHTML = (d.saved.length
+    ? '<b>إنترنت الشركة المحفوظ:</b><br>' + d.saved.map((n) => `<span style="display:inline-flex;gap:6px;align-items:center;margin:3px 0"><bdi dir="ltr">${esc(n.net)}</bdi>
+        <button class="secondary small-btn" onclick='delNet(${JSON.stringify(n.net)})'>حذف</button></span>`).join('<br>')
+    : '<span style="color:var(--red)">ما محفوظ إنترنت للشركة بعد، فالميزة ما تشتغل. اضغط الزر من موبايلك أو حاسبتك وانت على وايفاي الشركة، أو اعتمد واحد من المقترحات.</span>')
+    + (d.candidates.length ? '<br><br><b>مقترحات</b> (عناوين جت منها بصمات صحيحة داخل الشركة خلال آخر 30 يوم):<br>' + d.candidates.map((c) =>
+      `<span style="display:inline-flex;gap:6px;align-items:center;margin:3px 0"><bdi dir="ltr">${esc(c.net)}</bdi> · ${c.employees} موظف · ${c.days} يوم · آخرها ${c.last_date}
+        <button class="small-btn" onclick='addNet(${JSON.stringify(c.net)})'>اعتمد</button></span>`).join('<br>')
+      + '<br><span class="muted">اعتمد بس العنوان اللي بصم منه أكثر من موظف. إذا موظف بصم على بيانات الهاتف، عنوانه يطلع هنا بس هذا مو إنترنت الشركة.</span>' : '')
+    + `<br><br>انت هسه داخل من: <bdi dir="ltr">${esc(d.current)}</bdi> ${isSaved ? '✅ (إنترنت الشركة)' : ''}`;
+}
+window.addNet = async (net) => { try { await api('/api/admin/nets', { method: 'POST', body: JSON.stringify({ net }) }); msg('netMsg', 'انحفظ ✅', true); loadNets(); } catch (e) { msg('netMsg', e.message, false); } };
+window.delNet = async (net) => { if (!confirm('تحذف هذا العنوان؟')) return; await api('/api/admin/nets', { method: 'DELETE', body: JSON.stringify({ net }) }); loadNets(); };
+$('netAddMine').onclick = () => { if (confirm('متأكد انت هسه متصل بوايفاي الشركة (مو بيانات الهاتف ولا نت البيت)؟')) addNet(''); };
 $('useMyLoc').onclick = async () => {
   msg('sMsg', 'جاري تحديد الموقع...', true);
   const l = await getLocation();
@@ -596,7 +641,7 @@ $('sSave').onclick = async () => {
   try {
     await api('/api/admin/settings', { method: 'PUT', body: JSON.stringify({
       location_lat: $('sLat').value.trim(), location_lng: $('sLng').value.trim(), location_radius: $('sRadius').value,
-      company_name: $('sCompany').value, late_allowance: $('sAllowance').value, late_hour_rate: $('sLateRate').value, overtime_hour_rate: $('sOTRate').value, month_days: $('sMonthDays').value, webhook_url: $('sWebhook').value, leave_monthly: $('sLeaveMonthly').value, leave_start_month: $('sLeaveStart').value, device_lock: $('sDeviceLock').checked, accountant_user: $('sAccUser').value, accountant_password: $('sAccPass').value, accountant_adjust: $('sAccAdjust').checked, weekend_days,
+      company_name: $('sCompany').value, late_allowance: $('sAllowance').value, late_hour_rate: $('sLateRate').value, overtime_hour_rate: $('sOTRate').value, month_days: $('sMonthDays').value, webhook_url: $('sWebhook').value, leave_monthly: $('sLeaveMonthly').value, leave_start_month: $('sLeaveStart').value, device_lock: $('sDeviceLock').checked, wifi_detect: $('sWifi').checked, accountant_user: $('sAccUser').value, accountant_password: $('sAccPass').value, accountant_adjust: $('sAccAdjust').checked, weekend_days,
       remind_before: $('sRB').value, remind_late: $('sRL').value, remind_out_after: $('sRO').value }) });
     msg('sMsg', 'تم الحفظ', true); loadSettings();
   } catch (e) { msg('sMsg', e.message, false); }
