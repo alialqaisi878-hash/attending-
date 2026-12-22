@@ -389,3 +389,28 @@ test('company wifi: learn, detect, show to admin, ping from push', async () => {
   assert.equal((await get('/api/admin/nets', adminToken)).saved.length, 0);
   db.prepare('DELETE FROM push_subs WHERE employee_id = ?').run(id1);
 });
+
+test('deductions: admin writes a deduction with a reason, it lowers the salary and the employee is told', async () => {
+  await post('/api/admin/employees', { username: 'ded1', name: 'مصطفى', password: 'pass1234', salary: 260000, shift_start: '08:00', shift_end: '15:00' }, adminToken);
+  const id = db.prepare("SELECT id FROM employees WHERE username = 'ded1'").get().id;
+  const before = (await get(`/api/admin/payslip?employee_id=${id}&month=2026-10`, adminToken)).summary;
+  let r = await put('/api/admin/adjustments', { employee_id: id, month: '2026-10', bonus: 0, advance: 0, deduction: 10000, deduction_note: 'كسر جهاز' }, adminToken);
+  assert.ok(r.ok); assert.equal((await r.json()).notified, false); // no push subscription
+  const s = (await get(`/api/admin/payslip?employee_id=${id}&month=2026-10`, adminToken)).summary;
+  assert.equal(s.deduction, 10000); assert.equal(s.deduction_note, 'كسر جهاز');
+  assert.equal(s.gross_salary, before.gross_salary - 10000); assert.equal(s.net_salary, before.net_salary - 10000);
+  // only the fields sent change; bonus edit keeps the deduction
+  assert.ok((await put('/api/admin/adjustments', { employee_id: id, month: '2026-10', bonus: 5000 }, adminToken)).ok);
+  const s2 = (await get(`/api/admin/payslip?employee_id=${id}&month=2026-10`, adminToken)).summary;
+  assert.equal(s2.deduction, 10000); assert.equal(s2.bonus, 5000);
+  assert.equal((await put('/api/admin/adjustments', { employee_id: id, month: '2026-10', deduction: -5 }, adminToken)).status, 400);
+  const log = await get('/api/admin/changes', adminToken);
+  assert.ok(log.some((c) => c.what === 'خصم 2026-10' && /كسر جهاز/.test(c.new_value)));
+  const list = await get('/api/admin/payroll?month=2026-10', adminToken);
+  assert.equal(list.totals.deduction, 10000);
+  const csv = await (await call('GET', '/api/admin/payroll.csv?month=2026-10', null, adminToken)).text();
+  assert.match(csv, /الخصومات/); assert.match(csv, /كسر جهاز/);
+  // a late punch past the monthly allowance doesn't break the punch (late-deduction notice runs in the background)
+  const { token } = await (await post('/api/login', { username: 'ded1', password: 'pass1234' })).json();
+  assert.ok((await post('/api/punch', { action: 'in' }, token)).ok);
+});
