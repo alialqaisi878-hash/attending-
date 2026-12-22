@@ -212,6 +212,21 @@
   <div class="msg" id="puMsg"></div>
 </dialog>
 
+<!-- نافذة الخصومات -->
+<dialog id="dedDlg" style="width:min(460px,94vw)">
+  <h3 style="margin-top:0" id="dedTitle">خصومات</h3>
+  <div class="muted" id="dedMonth"></div>
+  <div class="table-wrap"><table id="dedTable"></table></div>
+  <h4 style="margin:14px 0 4px" id="dedAddTitle">خصم جديد</h4>
+  <div class="row">
+    <div><label>المبلغ (دينار)</label><input type="number" min="1" id="dedAmount" dir="ltr"></div>
+    <div style="flex:2"><label>السبب</label><input id="dedReason" placeholder="مثلاً: ترك العمل بدون إذن"></div>
+  </div>
+  <p class="muted">الموظف يوصله إشعار بالمبلغ والسبب، والخصم يطلع بفورمة الراتب.</p>
+  <div class="row"><button id="dedAdd">إضافة الخصم</button><button class="secondary" id="dedClose">إغلاق</button></div>
+  <div class="msg" id="dedMsg"></div>
+</dialog>
+
 <!-- نافذة الموظف -->
 <dialog id="empDlg">
   <h3 style="margin-top:0" id="dlgTitle">موظف</h3>
@@ -437,13 +452,15 @@ window.delLeave = async (id) => { if (!confirm('تلغي هذي الإجازة؟
 // ----- الرواتب -----
 async function loadPayroll() {
   const { rows, totals } = await api('/api/admin/payroll?month=' + $('pMonth').value);
+  payRows = rows;
   const red = (v) => `<span style="color:var(--red)">${money(v)}</span>`, green = (v) => `<span style="color:var(--green)">${money(v)}</span>`;
   $('payTable').innerHTML = '<tr><th>الاسم</th><th>الراتب</th><th>الدوام</th><th>اليومية</th><th>حضور</th><th>غياب</th><th>إجازة مدفوعة</th><th>تأخير بعد السماحية</th><th>إضافي</th><th>راتب الحضور</th><th>خصم التأخير</th><th>مبلغ الإضافي</th><th>المكافآت</th><th>الخصومات</th><th>الإجمالي</th><th>السلف</th><th>الصافي</th><th></th></tr>' +
     rows.map(({ employee: e, summary: s }) => `<tr><td>${esc(e.name)}</td><td>${money(s.base_salary)}</td><td><bdi dir="ltr">${esc(e.shift_name)}</bdi></td><td>${money(s.daily_rate)}</td>
       <td>${s.present_days}</td><td>${s.absent_days}</td><td>${s.paid_leave_days}</td><td>${s.late_after_allowance} د <span class="muted">(من ${s.late_minutes})</span></td><td>${hrs(s.overtime_minutes)}</td>
       <td>${money(s.attendance_pay)}</td><td>${red(s.late_deduction)}</td><td>${green(s.overtime_pay)}</td>
       <td><input type="number" min="0" class="adj" data-id="${e.id}" data-k="bonus" value="${s.bonus || ''}" placeholder="0" style="width:110px;padding:6px"></td>
-      <td><input type="number" min="0" class="adj" data-id="${e.id}" data-k="deduction" value="${s.deduction || ''}" placeholder="0" style="width:110px;padding:6px;color:var(--red)">${s.deduction_note ? `<div class="muted" style="font-size:11px;max-width:140px">${esc(s.deduction_note)}</div>` : ''}</td>
+      <td style="white-space:nowrap">${s.deduction ? red(s.deduction) + (s.deductions.length > 1 ? ` <span class="muted">(${s.deductions.length})</span>` : '') + '<br>' : ''}
+        <button class="secondary small-btn" onclick="openDed(${e.id})">${s.deduction ? 'التفاصيل' : canAdjust ? '+ خصم' : '—'}</button></td>
       <td>${money(s.gross_salary)}</td>
       <td><input type="number" min="0" class="adj" data-id="${e.id}" data-k="advance" value="${s.advance || ''}" placeholder="0" style="width:110px;padding:6px"></td>
       <td><b>${money(s.net_salary)}</b></td>
@@ -454,26 +471,45 @@ async function loadPayroll() {
   document.querySelectorAll('.adj').forEach((inp) => inp.onchange = async () => {
     const id = inp.dataset.id;
     const val = (k) => document.querySelector(`.adj[data-id="${id}"][data-k="${k}"]`).value || 0;
-    const body = { employee_id: id, month: $('pMonth').value, bonus: val('bonus'), advance: val('advance'), deduction: val('deduction') };
-    if (inp.dataset.k === 'deduction' && Number(inp.value) > 0) {
-      const why = prompt('سبب الخصم؟ (يوصل للموظف بالإشعار ويطلع بفورمة الراتب)', rows.find((r) => r.employee.id === Number(id))?.summary.deduction_note || '');
-      if (why === null) return loadPayroll();
-      body.deduction_note = why;
-    } else if (inp.dataset.k === 'deduction') body.deduction_note = '';
-    try {
-      const r = await api('/api/admin/adjustments', { method: 'PUT', body: JSON.stringify(body) });
-      if (r.notified === true) alert('انحفظ الخصم ✅ ووصل إشعار للموظف.');
-      else if (r.notified === false) alert('انحفظ الخصم ✅ بس الموظف ما مفعّل الإشعارات، فما وصله إشعار. يشوفه بصفحته وبفورمة الراتب.');
-      loadPayroll();
-    } catch (e) { alert(e.message); }
+    try { await api('/api/admin/adjustments', { method: 'PUT', body: JSON.stringify({ employee_id: id, month: $('pMonth').value, bonus: val('bonus'), advance: val('advance') }) }); loadPayroll(); }
+    catch (e) { alert(e.message); }
   });
   if (!canAdjust) document.querySelectorAll('.adj').forEach((i) => { i.disabled = true; i.title = 'يكتبها المدير بس'; });
   const s0 = rows[0]?.summary;
-  if (s0) $('payRule').textContent = `اليومية = الراتب ÷ ${s0.month_days}. راتب الحضور = (أيام الحضور + الإجازة المدفوعة) × اليومية. التأخير: سماحية ${s0.late_allowance} دقيقة بالشهر، والزايد بسعر ${money(s0.late_hour_rate)} للساعة. الإضافي بسعر ${money(s0.overtime_hour_rate)} للساعة. المكافآت والخصومات والسلف تكتبها بالجدول وتنحفظ وحدها، وكل خصم يوصل للموظف إشعار بيه وبسببه.`;
+  if (s0) $('payRule').textContent = `اليومية = الراتب ÷ ${s0.month_days}. راتب الحضور = (أيام الحضور + الإجازة المدفوعة) × اليومية. التأخير: سماحية ${s0.late_allowance} دقيقة بالشهر، والزايد بسعر ${money(s0.late_hour_rate)} للساعة. الإضافي بسعر ${money(s0.overtime_hour_rate)} للساعة. المكافآت والسلف تكتبها بالجدول وتنحفظ وحدها. الخصومات تضيفها من زر «+ خصم»، كل خصم بسببه، والموظف يوصله إشعار بيه.`;
   const line = (l, v, b) => `<div class="kv"><span>${l}</span><b ${b ? 'class="net"' : ''}>${money(v)}</b></div>`;
   $('ledger').innerHTML = line('راتب أيام الحضور', totals.attendance_pay) + line('(-) خصم التأخير', totals.late_deduction) + line('(+) مبلغ الإضافي', totals.overtime_pay) +
     line('(+) المكافآت', totals.bonus) + line('(-) الخصومات', totals.deduction) + line('إجمالي الرواتب المستحقة', totals.gross_salary) + line('(-) السلف المستقطعة', totals.advance) + line('صافي الرواتب المدفوعة', totals.net_salary, true);
 }
+// ----- الخصومات -----
+let payRows = [], dedEmp = null;
+window.openDed = (id) => {
+  dedEmp = id;
+  const r = payRows.find((x) => x.employee.id === id);
+  $('dedTitle').textContent = 'خصومات ' + r.employee.name;
+  $('dedMonth').textContent = 'شهر ' + $('pMonth').value + (r.summary.deduction ? ' · المجموع ' + money(r.summary.deduction) : '');
+  const list = r.summary.deductions;
+  $('dedTable').innerHTML = list.length ? '<tr><th>التاريخ</th><th>المبلغ</th><th>السبب</th><th></th></tr>' + list.map((d) =>
+    `<tr><td dir="ltr">${d.date}</td><td style="color:var(--red)">${money(d.amount)}</td><td>${esc(d.reason)}</td>
+     <td>${canAdjust ? `<button class="secondary small-btn" onclick="delDed(${d.id})">إلغاء</button>` : ''}</td></tr>`).join('') : '<tr><td>ماكو خصومات بهذا الشهر</td></tr>';
+  ['dedAddTitle', 'dedAdd'].forEach((k) => $(k).classList.toggle('hidden', !canAdjust));
+  $('dedAmount').closest('.row').classList.toggle('hidden', !canAdjust);
+  $('dedAmount').value = ''; $('dedReason').value = ''; $('dedMsg').className = 'msg';
+  if (!$('dedDlg').open) $('dedDlg').showModal();
+};
+const reopenDed = async () => { await loadPayroll(); openDed(dedEmp); };
+$('dedClose').onclick = () => $('dedDlg').close();
+$('dedAdd').onclick = async () => {
+  try {
+    const r = await api('/api/admin/deductions', { method: 'POST', body: JSON.stringify({ employee_id: dedEmp, month: $('pMonth').value, amount: $('dedAmount').value, reason: $('dedReason').value }) });
+    await reopenDed();
+    msg('dedMsg', r.notified ? 'انضاف الخصم ✅ ووصل إشعار للموظف.' : 'انضاف الخصم ✅ بس الموظف ما مفعّل الإشعارات، فما وصله إشعار. يشوفه بصفحته وبفورمة الراتب.', true);
+  } catch (e) { msg('dedMsg', e.message, false); }
+};
+window.delDed = async (id) => {
+  if (!confirm('تلغي هذا الخصم؟ يرجع المبلغ للراتب.')) return;
+  try { await api('/api/admin/deductions/' + id, { method: 'DELETE' }); await reopenDed(); } catch (e) { msg('dedMsg', e.message, false); }
+};
 $('pCsv').onclick = async () => {
   const r = await fetch('/api/admin/payroll.csv?month=' + $('pMonth').value, { headers: { Authorization: 'Bearer ' + store.get('admin_token') } });
   if (!r.ok) return alert('حدد الشهر');
