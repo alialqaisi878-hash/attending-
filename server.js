@@ -115,6 +115,9 @@ db.exec(`
   if (!ecols.includes('leave_opening')) db.exec('ALTER TABLE employees ADD COLUMN leave_opening REAL NOT NULL DEFAULT 0'); // رصيد إجازات افتتاحي
   const lcols = db.prepare('PRAGMA table_info(leaves)').all().map((c) => c.name);
   // counts = 1 تنخصم من رصيد الموظف، 0 عطلة رسمية لكل الموظفين ما تنخصم
+  const acols = db.prepare('PRAGMA table_info(adjustments)').all().map((c) => c.name);
+  if (!acols.includes('deduction')) db.exec('ALTER TABLE adjustments ADD COLUMN deduction REAL NOT NULL DEFAULT 0'); // خصم (عقوبة) يكتبه المدير
+  if (!acols.includes('deduction_note')) db.exec("ALTER TABLE adjustments ADD COLUMN deduction_note TEXT DEFAULT ''");
   if (!lcols.includes('counts')) db.exec('ALTER TABLE leaves ADD COLUMN counts INTEGER NOT NULL DEFAULT 1');
 }
 if (!db.prepare('SELECT COUNT(*) AS c FROM shifts').get().c) {
@@ -279,7 +282,7 @@ function payroll(emp, month) {
   const s = getSettings();
   const { from, to } = monthRange(month);
   const days = employeeDays(emp, from, to);
-  const adj = db.prepare('SELECT * FROM adjustments WHERE employee_id = ? AND month = ?').get(emp.id, month) || { advance: 0, bonus: 0, note: '' };
+  const adj = db.prepare('SELECT * FROM adjustments WHERE employee_id = ? AND month = ?').get(emp.id, month) || { advance: 0, bonus: 0, deduction: 0, note: '' };
   const dailyRate = emp.salary / Number(s.month_days || 26);
   const count = (st) => days.filter((d) => d.status === st).length;
   const presentDays = count('حاضر') + count('متأخر') + count('دوام بالعطلة');
@@ -291,7 +294,7 @@ function payroll(emp, month) {
   const attendancePay = (presentDays + paidLeave) * dailyRate;
   const lateDeduction = (lateAfter / 60) * Number(s.late_hour_rate || 0);
   const overtimePay = (overtimeMin / 60) * Number(s.overtime_hour_rate || 0);
-  const gross = attendancePay - lateDeduction + overtimePay + Number(adj.bonus || 0);
+  const gross = attendancePay - lateDeduction + overtimePay + Number(adj.bonus || 0) - Number(adj.deduction || 0);
   const round = (n) => Math.round(n);
   return {
     month, from, to, days,
@@ -305,6 +308,7 @@ function payroll(emp, month) {
       late_hour_rate: Number(s.late_hour_rate || 0), overtime_hour_rate: Number(s.overtime_hour_rate || 0),
       attendance_pay: round(attendancePay), late_deduction: round(lateDeduction), overtime_pay: round(overtimePay),
       bonus: round(adj.bonus || 0), advance: round(adj.advance || 0), adjustment_note: adj.note || '',
+      deduction: round(adj.deduction || 0), deduction_note: adj.deduction_note || '',
       gross_salary: round(gross), net_salary: round(gross - Number(adj.advance || 0)),
       leave_balance: leaveBalance(emp, month, s).balance,
     },
@@ -543,6 +547,17 @@ function punchPayload(emp, action, date, time, offline, syncedAt, dist) {
     distance_m: dist == null ? null : Math.round(dist), text,
   };
 }
+// إذا تأخير اليوم دخل بالخصم (بعد ما خلصت السماحية الشهرية)، الموظف يوصله إشعار بالمبلغ
+async function notifyLateDeduction(emp, date) {
+  const p = payroll(emp, date.slice(0, 7));
+  const day = p.days.find((d) => d.work_date === date);
+  if (!day || !day.late_minutes || !p.summary.late_after_allowance) return;
+  const mins = Math.min(day.late_minutes, p.summary.late_after_allowance); // دقائق اليوم اللي طلعت برّا السماحية
+  const amount = (mins / 60) * p.summary.late_hour_rate;
+  if (amount < 1) return;
+  await sendPush(emp.id, 'انخصم من راتبك بسبب التأخير ⏱️',
+    `تأخرت اليوم ${day.late_minutes} دقيقة وخلصت سماحية التأخير مال هذا الشهر، فانخصم ${fmtMoney(amount)}. مجموع خصم التأخير هذا الشهر ${fmtMoney(p.summary.late_deduction)}.`);
+}
 // بصمة صحيحة من داخل الموقع (مو بدون نت): عنوانها مرشّح يكون إنترنت الشركة
 function learnNet(req, emp, offline, dist, date) {
   const net = netOf(req.ip);
@@ -594,6 +609,7 @@ app.post('/api/punch', auth('employee'), (req, res) => {
     }
     learnNet(req, emp, offline, dist, date);
     sendWebhook(punchPayload(emp, 'in', date, time, offline, syncedAt, dist));
+    notifyLateDeduction(emp, date).catch(() => {});
     return res.json({ ok: true, message: `أهلاً ${emp.name}، تم تسجيل حضورك الساعة ${time.slice(0, 5)}${tag}` });
   }
   if (action === 'out') {
@@ -855,7 +871,7 @@ app.get('/api/admin/report.csv', staff, (req, res) => {
 function payrollList(month) {
   const rows = activeEmployees().map((e) => ({ employee: publicEmp(e), summary: payroll(e, month).summary }));
   const sum = (k) => rows.reduce((a, r) => a + (r.summary[k] || 0), 0);
-  const totals = Object.fromEntries(['base_salary', 'attendance_pay', 'late_deduction', 'overtime_pay', 'bonus', 'gross_salary', 'advance', 'net_salary',
+  const totals = Object.fromEntries(['base_salary', 'attendance_pay', 'late_deduction', 'overtime_pay', 'bonus', 'deduction', 'gross_salary', 'advance', 'net_salary',
     'present_days', 'absent_days', 'paid_leave_days', 'late_after_allowance', 'overtime_minutes'].map((k) => [k, sum(k)]));
   return { rows, totals };
 }
@@ -869,14 +885,14 @@ app.get('/api/admin/payroll.csv', staff, (req, res) => {
   if (!MONTH_RE.test(month || '')) return res.status(400).send('bad month');
   const { rows, totals } = payrollList(month);
   const head = ['اسم الموظف', 'القسم', 'الراتب الشهري', 'الدوام', 'اليومية', 'أيام الحضور', 'أيام الغياب', 'أيام الإجازة المدفوعة', 'إجازة بدون راتب',
-    'مجموع التأخير (دقيقة)', 'التأخير بعد السماحية (دقيقة)', 'الإضافي (دقيقة)', 'راتب أيام الحضور', 'خصم التأخير', 'مبلغ الإضافي', 'المكافآت',
+    'مجموع التأخير (دقيقة)', 'التأخير بعد السماحية (دقيقة)', 'الإضافي (دقيقة)', 'راتب أيام الحضور', 'خصم التأخير', 'مبلغ الإضافي', 'المكافآت', 'الخصومات', 'سبب الخصم',
     'إجمالي الراتب المستحق (قبل السلف)', 'السلف (تُستقطع)', 'صافي الراتب (المبلغ المدفوع)', 'ملاحظات'];
   const esc = (v) => { let s = String(v ?? ''); if (/^[=+\-@\t\r]/.test(s) && Number.isNaN(Number(s))) s = "'" + s; return `"${s.replace(/"/g, '""')}"`; }; // نمنع معادلات الإكسل الخبيثة
   const lines = rows.map(({ employee: e, summary: s }) => [e.name, e.department, s.base_salary, e.shift_name, s.daily_rate, s.present_days, s.absent_days,
     s.paid_leave_days, s.unpaid_leave_days, s.late_minutes, s.late_after_allowance, s.overtime_minutes, s.attendance_pay, s.late_deduction,
-    s.overtime_pay, s.bonus, s.gross_salary, s.advance, s.net_salary, s.adjustment_note].map(esc).join(','));
+    s.overtime_pay, s.bonus, s.deduction, s.deduction_note, s.gross_salary, s.advance, s.net_salary, s.adjustment_note].map(esc).join(','));
   lines.push(['المجموع', '', totals.base_salary, '', '', totals.present_days, totals.absent_days, totals.paid_leave_days, '', '', totals.late_after_allowance,
-    totals.overtime_minutes, totals.attendance_pay, totals.late_deduction, totals.overtime_pay, totals.bonus, totals.gross_salary, totals.advance, totals.net_salary, '']
+    totals.overtime_minutes, totals.attendance_pay, totals.late_deduction, totals.overtime_pay, totals.bonus, totals.deduction, '', totals.gross_salary, totals.advance, totals.net_salary, '']
     .map(esc).join(','));
   res.setHeader('Content-Type', 'text/csv; charset=utf-8');
   res.setHeader('Content-Disposition', `attachment; filename="payroll_${month}.csv"`);
@@ -937,23 +953,38 @@ app.get('/api/admin/stats', staff, (req, res) => {
   res.json(monthlyStats(month, span));
 });
 
-// السلف والمكافآت
-app.put('/api/admin/adjustments', staff, (req, res) => {
+// السلف والمكافآت والخصومات
+const fmtMoney = (n) => Math.round(n).toLocaleString('en-US') + ' دينار';
+app.put('/api/admin/adjustments', staff, async (req, res) => {
   if (req.role !== 'admin' && getSettings().accountant_adjust !== '1') return res.status(403).json({ error: 'المكافآت والسلف يكتبها المدير بس' });
-  const { employee_id, month, advance, bonus, note } = req.body;
+  const { employee_id, month } = req.body;
   if (!MONTH_RE.test(month || '')) return res.status(400).json({ error: 'حدد الشهر' });
-  if (!db.prepare('SELECT id FROM employees WHERE id = ?').get(Number(employee_id))) return res.status(400).json({ error: 'الموظف غير موجود' });
-  if (!(Number(advance || 0) >= 0) || !(Number(bonus || 0) >= 0)) return res.status(400).json({ error: 'المبلغ غير صحيح' });
-  {
-    const emp = db.prepare('SELECT * FROM employees WHERE id = ?').get(Number(employee_id));
-    const old = db.prepare('SELECT * FROM adjustments WHERE employee_id = ? AND month = ?').get(emp.id, month) || { advance: 0, bonus: 0 };
-    if (Number(old.bonus) !== Number(bonus || 0)) logChange(req.role, emp, `مكافأة ${month}`, old.bonus, Number(bonus || 0));
-    if (Number(old.advance) !== Number(advance || 0)) logChange(req.role, emp, `سلفة ${month}`, old.advance, Number(advance || 0));
+  const emp = db.prepare('SELECT * FROM employees WHERE id = ?').get(Number(employee_id));
+  if (!emp) return res.status(400).json({ error: 'الموظف غير موجود' });
+  const old = db.prepare('SELECT * FROM adjustments WHERE employee_id = ? AND month = ?').get(emp.id, month) || { advance: 0, bonus: 0, deduction: 0, note: '', deduction_note: '' };
+  // الحقل اللي ما انبعث يبقى مثل ما هو
+  const pick = (k) => (req.body[k] === undefined ? Number(old[k] || 0) : Number(req.body[k] || 0));
+  const advance = pick('advance'), bonus = pick('bonus'), deduction = pick('deduction');
+  if (![advance, bonus, deduction].every((v) => v >= 0 && Number.isFinite(v))) return res.status(400).json({ error: 'المبلغ غير صحيح' });
+  const note = req.body.note === undefined ? (old.note || '') : String(req.body.note || '').trim().slice(0, 200);
+  const dnote = req.body.deduction_note === undefined ? (old.deduction_note || '') : String(req.body.deduction_note || '').trim().slice(0, 200);
+  if (Number(old.bonus) !== bonus) logChange(req.role, emp, `مكافأة ${month}`, old.bonus, bonus);
+  if (Number(old.advance) !== advance) logChange(req.role, emp, `سلفة ${month}`, old.advance, advance);
+  if (Number(old.deduction || 0) !== deduction || (deduction && (old.deduction_note || '') !== dnote)) {
+    logChange(req.role, emp, `خصم ${month}`, old.deduction ? `${old.deduction}${old.deduction_note ? ' (' + old.deduction_note + ')' : ''}` : 0, `${deduction}${dnote ? ' (' + dnote + ')' : ''}`);
   }
-  db.prepare(`INSERT INTO adjustments(employee_id, month, advance, bonus, note) VALUES (?, ?, ?, ?, ?)
-    ON CONFLICT(employee_id, month) DO UPDATE SET advance = excluded.advance, bonus = excluded.bonus, note = excluded.note`)
-    .run(Number(employee_id), month, Number(advance || 0), Number(bonus || 0), String(note || '').trim());
-  res.json({ ok: true });
+  db.prepare(`INSERT INTO adjustments(employee_id, month, advance, bonus, deduction, note, deduction_note) VALUES (?, ?, ?, ?, ?, ?, ?)
+    ON CONFLICT(employee_id, month) DO UPDATE SET advance = excluded.advance, bonus = excluded.bonus, deduction = excluded.deduction,
+    note = excluded.note, deduction_note = excluded.deduction_note`)
+    .run(emp.id, month, advance, bonus, deduction, note, dnote);
+  // الموظف ينخبر بالإشعار إذا انخصم منه (خصم جديد أو زاد)
+  let notified = null;
+  const added = deduction - Number(old.deduction || 0);
+  if (added > 0) {
+    const r = await sendPush(emp.id, 'انخصم من راتبك 🔻', `${fmtMoney(added)} من راتب شهر ${month}${dnote ? '. السبب: ' + dnote : ''}`);
+    notified = r.sent > 0;
+  }
+  res.json({ ok: true, notified });
 });
 // الدوامات
 const validShift = (b) => {

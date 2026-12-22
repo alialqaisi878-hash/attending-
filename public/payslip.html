@@ -72,6 +72,7 @@ const DAYS = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربع�
         <tr><td>خصم التأخير (${s.late_minutes} د - مسموح ${s.late_allowance} د = ${s.late_after_allowance} د × ${money(s.late_hour_rate)} للساعة)</td><td>- ${money(s.late_deduction)}</td></tr>
         <tr><td>أجر الأوفر تايم (${hrs(s.overtime_minutes)} × ${money(s.overtime_hour_rate)} للساعة)</td><td>+ ${money(s.overtime_pay)}</td></tr>
         <tr><td>مكافأة</td><td>+ ${money(s.bonus)}</td></tr>
+        ${s.deduction ? `<tr><td>خصم${s.deduction_note ? ' (' + esc(s.deduction_note) + ')' : ''}</td><td>- ${money(s.deduction)}</td></tr>` : ''}
         <tr><td>إجمالي الراتب</td><td>${money(s.gross_salary)}</td></tr>
         <tr><td>سلفة${s.adjustment_note ? ' (' + esc(s.adjustment_note) + ')' : ''}</td><td>- ${money(s.advance)}</td></tr>
         <tr class="net"><td>صافي الراتب المستحق</td><td>${money(s.net_salary)}</td></tr>
