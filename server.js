@@ -92,6 +92,15 @@ db.exec(`
     first_seen TEXT NOT NULL, last_seen TEXT NOT NULL, source TEXT,
     PRIMARY KEY (employee_id, work_date)
   );
+  CREATE TABLE IF NOT EXISTS deductions (    -- الخصومات: كل خصم سطر بروحه بمبلغه وسببه
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    employee_id INTEGER NOT NULL REFERENCES employees(id),
+    month TEXT NOT NULL,
+    amount REAL NOT NULL,
+    reason TEXT NOT NULL DEFAULT '',
+    role TEXT,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
   CREATE TABLE IF NOT EXISTS changes (       -- سجل تغييرات الموظفين والرواتب
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     at TEXT NOT NULL DEFAULT (datetime('now')),
@@ -118,6 +127,11 @@ db.exec(`
   const acols = db.prepare('PRAGMA table_info(adjustments)').all().map((c) => c.name);
   if (!acols.includes('deduction')) db.exec('ALTER TABLE adjustments ADD COLUMN deduction REAL NOT NULL DEFAULT 0'); // خصم (عقوبة) يكتبه المدير
   if (!acols.includes('deduction_note')) db.exec("ALTER TABLE adjustments ADD COLUMN deduction_note TEXT DEFAULT ''");
+  // الخصم القديم (رقم واحد بالشهر) ينتقل لقائمة الخصومات
+  for (const a of db.prepare('SELECT * FROM adjustments WHERE deduction > 0').all()) {
+    db.prepare('INSERT INTO deductions(employee_id, month, amount, reason, role) VALUES (?, ?, ?, ?, ?)').run(a.employee_id, a.month, a.deduction, a.deduction_note || '', 'admin');
+    db.prepare("UPDATE adjustments SET deduction = 0, deduction_note = '' WHERE employee_id = ? AND month = ?").run(a.employee_id, a.month);
+  }
   if (!lcols.includes('counts')) db.exec('ALTER TABLE leaves ADD COLUMN counts INTEGER NOT NULL DEFAULT 1');
 }
 if (!db.prepare('SELECT COUNT(*) AS c FROM shifts').get().c) {
@@ -294,7 +308,10 @@ function payroll(emp, month) {
   const attendancePay = (presentDays + paidLeave) * dailyRate;
   const lateDeduction = (lateAfter / 60) * Number(s.late_hour_rate || 0);
   const overtimePay = (overtimeMin / 60) * Number(s.overtime_hour_rate || 0);
-  const gross = attendancePay - lateDeduction + overtimePay + Number(adj.bonus || 0) - Number(adj.deduction || 0);
+  const deductions = db.prepare("SELECT id, amount, reason, substr(created_at, 1, 10) AS date FROM deductions WHERE employee_id = ? AND month = ? ORDER BY id")
+    .all(emp.id, month).map((d) => ({ ...d, amount: Math.round(d.amount) }));
+  const deductionTotal = deductions.reduce((a, d) => a + d.amount, 0);
+  const gross = attendancePay - lateDeduction + overtimePay + Number(adj.bonus || 0) - deductionTotal;
   const round = (n) => Math.round(n);
   return {
     month, from, to, days,
@@ -308,7 +325,7 @@ function payroll(emp, month) {
       late_hour_rate: Number(s.late_hour_rate || 0), overtime_hour_rate: Number(s.overtime_hour_rate || 0),
       attendance_pay: round(attendancePay), late_deduction: round(lateDeduction), overtime_pay: round(overtimePay),
       bonus: round(adj.bonus || 0), advance: round(adj.advance || 0), adjustment_note: adj.note || '',
-      deduction: round(adj.deduction || 0), deduction_note: adj.deduction_note || '',
+      deduction: deductionTotal, deductions, deduction_note: deductions.map((d) => d.reason).filter(Boolean).join('، '),
       gross_salary: round(gross), net_salary: round(gross - Number(adj.advance || 0)),
       leave_balance: leaveBalance(emp, month, s).balance,
     },
@@ -648,7 +665,7 @@ app.post('/api/admin/reset', admin, (req, res) => {
   };
   db.exec('BEGIN');
   try {
-    db.exec('DELETE FROM attendance; DELETE FROM leaves; DELETE FROM adjustments; DELETE FROM changes; DELETE FROM notif_log;');
+    db.exec('DELETE FROM attendance; DELETE FROM leaves; DELETE FROM adjustments; DELETE FROM deductions; DELETE FROM changes; DELETE FROM notif_log;');
     db.prepare("UPDATE settings SET value = ? WHERE key = 'leave_start_month'").run(nowParts().date.slice(0, 7)); // الرصيد يبدي من هالشهر
     if (b.unbind_devices) {
       db.exec("UPDATE employees SET device_id = NULL, device_at = NULL; DELETE FROM sessions WHERE kind = 'employee';");
@@ -961,30 +978,43 @@ app.put('/api/admin/adjustments', staff, async (req, res) => {
   if (!MONTH_RE.test(month || '')) return res.status(400).json({ error: 'حدد الشهر' });
   const emp = db.prepare('SELECT * FROM employees WHERE id = ?').get(Number(employee_id));
   if (!emp) return res.status(400).json({ error: 'الموظف غير موجود' });
-  const old = db.prepare('SELECT * FROM adjustments WHERE employee_id = ? AND month = ?').get(emp.id, month) || { advance: 0, bonus: 0, deduction: 0, note: '', deduction_note: '' };
+  const old = db.prepare('SELECT * FROM adjustments WHERE employee_id = ? AND month = ?').get(emp.id, month) || { advance: 0, bonus: 0, note: '' };
   // الحقل اللي ما انبعث يبقى مثل ما هو
   const pick = (k) => (req.body[k] === undefined ? Number(old[k] || 0) : Number(req.body[k] || 0));
-  const advance = pick('advance'), bonus = pick('bonus'), deduction = pick('deduction');
-  if (![advance, bonus, deduction].every((v) => v >= 0 && Number.isFinite(v))) return res.status(400).json({ error: 'المبلغ غير صحيح' });
+  const advance = pick('advance'), bonus = pick('bonus');
+  if (![advance, bonus].every((v) => v >= 0 && Number.isFinite(v))) return res.status(400).json({ error: 'المبلغ غير صحيح' });
   const note = req.body.note === undefined ? (old.note || '') : String(req.body.note || '').trim().slice(0, 200);
-  const dnote = req.body.deduction_note === undefined ? (old.deduction_note || '') : String(req.body.deduction_note || '').trim().slice(0, 200);
   if (Number(old.bonus) !== bonus) logChange(req.role, emp, `مكافأة ${month}`, old.bonus, bonus);
   if (Number(old.advance) !== advance) logChange(req.role, emp, `سلفة ${month}`, old.advance, advance);
-  if (Number(old.deduction || 0) !== deduction || (deduction && (old.deduction_note || '') !== dnote)) {
-    logChange(req.role, emp, `خصم ${month}`, old.deduction ? `${old.deduction}${old.deduction_note ? ' (' + old.deduction_note + ')' : ''}` : 0, `${deduction}${dnote ? ' (' + dnote + ')' : ''}`);
-  }
-  db.prepare(`INSERT INTO adjustments(employee_id, month, advance, bonus, deduction, note, deduction_note) VALUES (?, ?, ?, ?, ?, ?, ?)
-    ON CONFLICT(employee_id, month) DO UPDATE SET advance = excluded.advance, bonus = excluded.bonus, deduction = excluded.deduction,
-    note = excluded.note, deduction_note = excluded.deduction_note`)
-    .run(emp.id, month, advance, bonus, deduction, note, dnote);
-  // الموظف ينخبر بالإشعار إذا انخصم منه (خصم جديد أو زاد)
-  let notified = null;
-  const added = deduction - Number(old.deduction || 0);
-  if (added > 0) {
-    const r = await sendPush(emp.id, 'انخصم من راتبك 🔻', `${fmtMoney(added)} من راتب شهر ${month}${dnote ? '. السبب: ' + dnote : ''}`);
-    notified = r.sent > 0;
-  }
-  res.json({ ok: true, notified });
+  db.prepare(`INSERT INTO adjustments(employee_id, month, advance, bonus, note) VALUES (?, ?, ?, ?, ?)
+    ON CONFLICT(employee_id, month) DO UPDATE SET advance = excluded.advance, bonus = excluded.bonus, note = excluded.note`)
+    .run(emp.id, month, advance, bonus, note);
+  res.json({ ok: true });
+});
+// الخصومات: كل خصم بروحه، والموظف يوصله إشعار بيه وبسببه
+const canAdjust = (req) => req.role === 'admin' || getSettings().accountant_adjust === '1';
+app.post('/api/admin/deductions', staff, async (req, res) => {
+  if (!canAdjust(req)) return res.status(403).json({ error: 'الخصومات يكتبها المدير بس' });
+  const { employee_id, month } = req.body || {};
+  if (!MONTH_RE.test(month || '')) return res.status(400).json({ error: 'حدد الشهر' });
+  const emp = db.prepare('SELECT * FROM employees WHERE id = ?').get(Number(employee_id));
+  if (!emp) return res.status(400).json({ error: 'الموظف غير موجود' });
+  const amount = Number(req.body.amount);
+  if (!(amount > 0) || !Number.isFinite(amount)) return res.status(400).json({ error: 'اكتب مبلغ الخصم' });
+  const reason = String(req.body.reason || '').trim().slice(0, 200);
+  if (!reason) return res.status(400).json({ error: 'اكتب سبب الخصم' });
+  db.prepare('INSERT INTO deductions(employee_id, month, amount, reason, role) VALUES (?, ?, ?, ?, ?)').run(emp.id, month, amount, reason, req.role);
+  logChange(req.role, emp, `خصم ${month}`, null, `${amount} (${reason})`);
+  const r = await sendPush(emp.id, 'انخصم من راتبك 🔻', `${fmtMoney(amount)} من راتب شهر ${month}. السبب: ${reason}`);
+  res.json({ ok: true, notified: r.sent > 0 });
+});
+app.delete('/api/admin/deductions/:id', staff, (req, res) => {
+  if (!canAdjust(req)) return res.status(403).json({ error: 'الخصومات يكتبها المدير بس' });
+  const d = db.prepare('SELECT * FROM deductions WHERE id = ?').get(Number(req.params.id));
+  if (!d) return res.status(404).json({ error: 'الخصم مو موجود' });
+  db.prepare('DELETE FROM deductions WHERE id = ?').run(d.id);
+  logChange(req.role, db.prepare('SELECT * FROM employees WHERE id = ?').get(d.employee_id), `إلغاء خصم ${d.month}`, `${d.amount} (${d.reason})`, null);
+  res.json({ ok: true });
 });
 // الدوامات
 const validShift = (b) => {
