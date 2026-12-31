@@ -83,3 +83,20 @@ th.sort { cursor: pointer; user-select: none; }
 .rank-row > * { min-width: 280px; }
 .b-net { background: #e0f2fe; color: #0369a1; font-size: 11px; white-space: nowrap; }
 .b-manual { background: #eef2ff; color: #4338ca; font-size: 11px; white-space: nowrap; }
+/* صفحة الإدارة: الجداول تنعرض كاملة بعرض الشاشة بدون تمرير يمين ويسار */
+body.admin main { max-width: 1800px; }
+body.admin table { font-size: 13px; }
+body.admin th { white-space: normal; vertical-align: bottom; font-size: 12px; line-height: 1.35; padding: 8px 5px; min-width: 42px; }
+body.admin td { padding: 8px 5px; }
+body.admin td:has(.badge, button + button) { white-space: normal; }
+body.admin td .badge, body.admin td button { white-space: nowrap; }
+body.admin td .small-btn { padding: 5px 8px; font-size: 12px; margin: 2px 0; }
+#payTable input.adj { width: 82px !important; padding: 5px !important; font-size: 13px; }
+#absentTable td { white-space: normal; }
+.emp-link { color: var(--primary); text-decoration: none; font-weight: 600; border-bottom: 1px dashed currentColor; }
+.emp-link:hover { border-bottom-style: solid; }
+#emStats { grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); }
+#emStats .stat .n { font-size: 20px; }
+#payTable { font-size: 12.5px; }
+#payTable td, #payTable th { padding-left: 4px; padding-right: 4px; }
+#payTable input.adj { width: 80px !important; padding: 5px 4px !important; }
