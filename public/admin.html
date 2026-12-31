@@ -536,10 +536,12 @@ $('pMonth').onchange = loadPayroll;
 let emId = null, emRows = [];
 window.openEmpMonth = async (id) => {
   emId = id;
+  if (!employees.length) await loadEmployees();
   const month = $('pMonth').value;
-  const d = await api(`/api/admin/payslip?employee_id=${id}&month=${month}`);
+  const [d, leaves] = await Promise.all([api(`/api/admin/payslip?employee_id=${id}&month=${month}`), role === 'admin' ? api('/api/admin/leaves?month=' + month) : []]);
+  const leaveId = new Map(leaves.filter((l) => l.employee_id === id).map((l) => [l.leave_date, l]));
   const e = d.employee, s = d.summary;
-  $('emTitle').textContent = e.name;
+  $('emTitle').textContent = e.name; emShift = [e.shift_start.slice(0, 5), e.shift_end.slice(0, 5)];
   $('emSub').innerHTML = `شهر ${month} · الدوام <bdi dir="ltr">${esc(e.shift_name)}</bdi> · الراتب ${money(s.base_salary)}`;
   const st = (n, l, c) => `<div class="stat"><div class="n" style="${c ? 'color:' + c : ''}">${n}</div><div class="l">${l}</div></div>`;
   $('emStats').innerHTML = st(s.present_days, 'حضور', 'var(--green)') + st(s.absent_days, 'غياب', 'var(--red)') + st(s.late_days, 'أيام تأخير', 'var(--amber)')
@@ -554,11 +556,37 @@ window.openEmpMonth = async (id) => {
     (emRows.length ? emRows.map((r, i) => `<tr style="${r.status === 'عطلة' ? 'color:var(--muted)' : ''}"><td dir="ltr">${r.work_date.slice(5)}</td><td>${DAYS[new Date(r.work_date + 'T00:00:00Z').getUTCDay()]}</td><td>${badge(r.status)}</td>
       <td>${t5(r.check_in)}${offTag(r.in_offline, r.in_synced_at)}${manTag(r.in_manual, r.manual_note)}${netTag(r)}</td><td>${t5(r.check_out)}${offTag(r.out_offline, r.out_synced_at)}${manTag(r.out_manual, r.manual_note)}</td>
       <td>${r.late_minutes ? r.late_minutes + ' د' : '—'}</td><td>${hrs(r.worked_minutes)}</td><td>${r.overtime_minutes ? hrs(r.overtime_minutes) : '—'}</td>
-      ${canEdit ? `<td>${r.status === 'عطلة' && !r.check_in ? '' : `<button class="secondary small-btn" onclick="emEdit(${i})">✏️ تعديل</button>`}</td>` : ''}</tr>`).join('')
+      ${canEdit ? `<td>${emActions(r, i, leaveId.get(r.work_date))}</td>` : ''}</tr>`).join('')
       : '<tr><td>ماكو أيام بعد بهذا الشهر</td></tr>');
   $('emMsg').className = 'msg';
   if (!$('emDlg').open) $('emDlg').showModal();
 };
+// أزرار كل يوم: الغياب يصير إجازة مدفوعة أو حضور، والإجازة تتراجع، واليوم اللي بيه بصمة يتعدّل
+function emActions(r, i, leave) {
+  if (r.status === 'غائب' || r.status === 'لم يسجّل بعد') return `<button class="small-btn" onclick="emLeave(${i})">إجازة مدفوعة</button> <button class="secondary small-btn" onclick="emPresent(${i})">حضور</button>`;
+  if (leave && !r.check_in) return `<button class="secondary small-btn" onclick="emUnleave(${leave.id})">${leave.counts === 0 ? 'إلغاء العطلة' : 'تراجع عن الإجازة'}</button>`;
+  if (r.status === 'عطلة' && !r.check_in) return '';
+  return `<button class="secondary small-btn" onclick="emEdit(${i})">✏️ تعديل</button>`;
+}
+window.emLeave = async (i) => {
+  const r = emRows[i], b = balOf(r.employee_id);
+  if (b < 1 && !confirm(`رصيد إجازات ${r.name} ${b} يوم، وراح يصير ${b - 1}. تسجلها إجازة مدفوعة بكل الأحوال؟`)) return;
+  try { await api('/api/admin/leaves', { method: 'POST', body: JSON.stringify({ employee_id: r.employee_id, from: r.work_date, to: r.work_date, paid: 1, note: '' }) }); await loadEmployees(); await emRefresh(); }
+  catch (e) { msg('emMsg', e.message, false); }
+};
+window.emUnleave = async (id) => {
+  if (!confirm('تتراجع عن هذي الإجازة؟ اليوم يرجع غياب إذا ما بيه بصمة، ويرجع اليوم لرصيده.')) return;
+  try { await api('/api/admin/leaves/' + id, { method: 'DELETE' }); await loadEmployees(); await emRefresh(); } catch (e) { msg('emMsg', e.message, false); }
+};
+// غياب يصير حضور: نافذة التعديل جاهزة بوقت الدوام (أو وقت وايفاي الشركة إذا كان موجود)
+window.emPresent = (i) => {
+  emEdit(i);
+  const r = emRows[i];
+  if (!$('puIn').value) $('puIn').value = r.shift_start || emShift[0];
+  if (!$('puOut').value) $('puOut').value = r.shift_end || emShift[1];
+  if (!$('puNote').value) $('puNote').value = 'سجّلها المدير: كان حاضر';
+};
+let emShift = ['08:00', '16:00'];
 const emRefresh = async () => { await loadPayroll(); if ($('emDlg').open) await openEmpMonth(emId); };
 window.emEdit = (i) => {
   shownRows = emRows; editPunch(i);
