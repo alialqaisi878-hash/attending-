@@ -7,7 +7,7 @@
 <link rel="stylesheet" href="style.css">
 <link rel="icon" href="icon.svg">
 </head>
-<body>
+<body class="admin">
 <header><h1 id="panelTitle">لوحة المدير</h1><span><a href="index.html">صفحة الموظف</a> &nbsp; <a href="#" id="logout" class="hidden">خروج</a></span></header>
 <main>
   <div class="card narrow" id="loginBox">
@@ -210,6 +210,22 @@
   <p class="muted">البصمة المعدّلة تبين بعلامة ✏️ بالتقارير، وتنحفظ بسجل التغييرات. إذا تمسح الوقتين، يرجع اليوم بدون بصمة.</p>
   <div class="row"><button id="puSave">حفظ</button><button class="secondary" id="puClear">مسح الوقتين</button><button class="secondary" id="puCancel">إلغاء</button></div>
   <div class="msg" id="puMsg"></div>
+</dialog>
+
+<!-- نافذة الموظف بالشهر (من الرواتب) -->
+<dialog id="emDlg" style="width:min(980px,96vw)">
+  <div class="hello" style="align-items:flex-start"><div><h3 style="margin:0" id="emTitle"></h3><div class="muted" id="emSub"></div></div>
+    <button class="secondary" id="emClose">إغلاق</button></div>
+  <div class="stats" id="emStats" style="margin:12px 0"></div>
+  <div class="row" style="align-items:end" id="emMoney">
+    <div><label>مكافأة</label><input type="number" min="0" id="emBonus" dir="ltr"></div>
+    <div><label>سلفة</label><input type="number" min="0" id="emAdvance" dir="ltr"></div>
+    <div><button id="emSaveAdj" style="width:100%">حفظ المكافأة والسلفة</button></div>
+    <div><button class="secondary" id="emDed" style="width:100%">الخصومات</button></div>
+    <div><button class="secondary" id="emPrint" style="width:100%">🖨️ الفورمة</button></div>
+  </div>
+  <div class="msg" id="emMsg"></div>
+  <div class="table-wrap" style="margin-top:10px"><table id="emTable"></table></div>
 </dialog>
 
 <!-- نافذة الخصومات -->
@@ -454,9 +470,9 @@ async function loadPayroll() {
   const { rows, totals } = await api('/api/admin/payroll?month=' + $('pMonth').value);
   payRows = rows;
   const red = (v) => `<span style="color:var(--red)">${money(v)}</span>`, green = (v) => `<span style="color:var(--green)">${money(v)}</span>`;
-  $('payTable').innerHTML = '<tr><th>الاسم</th><th>الراتب</th><th>الدوام</th><th>اليومية</th><th>حضور</th><th>غياب</th><th>إجازة مدفوعة</th><th>تأخير بعد السماحية</th><th>إضافي</th><th>راتب الحضور</th><th>خصم التأخير</th><th>مبلغ الإضافي</th><th>المكافآت</th><th>الخصومات</th><th>الإجمالي</th><th>السلف</th><th>الصافي</th><th></th></tr>' +
-    rows.map(({ employee: e, summary: s }) => `<tr><td>${esc(e.name)}</td><td>${money(s.base_salary)}</td><td><bdi dir="ltr">${esc(e.shift_name)}</bdi></td><td>${money(s.daily_rate)}</td>
-      <td>${s.present_days}</td><td>${s.absent_days}</td><td>${s.paid_leave_days}</td><td>${s.late_after_allowance} د <span class="muted">(من ${s.late_minutes})</span></td><td>${hrs(s.overtime_minutes)}</td>
+  $('payTable').innerHTML = '<tr><th>الاسم</th><th>الراتب</th><th>اليومية</th><th>حضور</th><th>غياب</th><th>إجازة مدفوعة</th><th>تأخير بعد السماحية</th><th>إضافي</th><th>راتب الحضور</th><th>خصم التأخير</th><th>مبلغ الإضافي</th><th>المكافآت</th><th>الخصومات</th><th>الإجمالي</th><th>السلف</th><th>الصافي</th><th></th></tr>' +
+    rows.map(({ employee: e, summary: s }) => `<tr><td><a href="#" class="emp-link" onclick="openEmpMonth(${e.id});return false" title="حضوره وانصرافه بهذا الشهر وتعديل الراتب">${esc(e.name)}</a></td><td>${money(s.base_salary)}</td><td>${money(s.daily_rate)}</td>
+      <td>${s.present_days}</td><td>${s.absent_days}</td><td>${s.paid_leave_days}</td><td>${s.late_after_allowance} د<br><span class="muted">من ${s.late_minutes}</span></td><td>${hrs(s.overtime_minutes)}</td>
       <td>${money(s.attendance_pay)}</td><td>${red(s.late_deduction)}</td><td>${green(s.overtime_pay)}</td>
       <td><input type="number" min="0" class="adj" data-id="${e.id}" data-k="bonus" value="${s.bonus || ''}" placeholder="0" style="width:110px;padding:6px"></td>
       <td style="white-space:nowrap">${s.deduction ? red(s.deduction) + (s.deductions.length > 1 ? ` <span class="muted">(${s.deductions.length})</span>` : '') + '<br>' : ''}
@@ -465,7 +481,7 @@ async function loadPayroll() {
       <td><input type="number" min="0" class="adj" data-id="${e.id}" data-k="advance" value="${s.advance || ''}" placeholder="0" style="width:110px;padding:6px"></td>
       <td><b>${money(s.net_salary)}</b></td>
       <td><button class="secondary small-btn" onclick="printSlip(${e.id})">🖨️ الفورمة</button></td></tr>`).join('') +
-    `<tr style="font-weight:700;background:#fafbfd"><td>المجموع</td><td>${money(totals.base_salary)}</td><td></td><td></td><td>${totals.present_days}</td><td>${totals.absent_days}</td><td>${totals.paid_leave_days}</td>
+    `<tr style="font-weight:700;background:#fafbfd"><td>المجموع</td><td>${money(totals.base_salary)}</td><td></td><td>${totals.present_days}</td><td>${totals.absent_days}</td><td>${totals.paid_leave_days}</td>
       <td>${totals.late_after_allowance} د</td><td>${hrs(totals.overtime_minutes)}</td><td>${money(totals.attendance_pay)}</td><td>${red(totals.late_deduction)}</td><td>${green(totals.overtime_pay)}</td>
       <td>${money(totals.bonus)}</td><td>${red(totals.deduction)}</td><td>${money(totals.gross_salary)}</td><td>${money(totals.advance)}</td><td>${money(totals.net_salary)}</td><td></td></tr>`;
   document.querySelectorAll('.adj').forEach((inp) => inp.onchange = async () => {
@@ -516,6 +532,49 @@ $('pCsv').onclick = async () => {
   const a = document.createElement('a'); a.href = URL.createObjectURL(await r.blob()); a.download = `payroll_${$('pMonth').value}.csv`; a.click();
 };
 $('pMonth').onchange = loadPayroll;
+// ----- نافذة الموظف: حضوره وانصرافه بالشهر + تعديل البصمة والمكافأة والسلفة والخصومات -----
+let emId = null, emRows = [];
+window.openEmpMonth = async (id) => {
+  emId = id;
+  const month = $('pMonth').value;
+  const d = await api(`/api/admin/payslip?employee_id=${id}&month=${month}`);
+  const e = d.employee, s = d.summary;
+  $('emTitle').textContent = e.name;
+  $('emSub').innerHTML = `شهر ${month} · الدوام <bdi dir="ltr">${esc(e.shift_name)}</bdi> · الراتب ${money(s.base_salary)}`;
+  const st = (n, l, c) => `<div class="stat"><div class="n" style="${c ? 'color:' + c : ''}">${n}</div><div class="l">${l}</div></div>`;
+  $('emStats').innerHTML = st(s.present_days, 'حضور', 'var(--green)') + st(s.absent_days, 'غياب', 'var(--red)') + st(s.late_days, 'أيام تأخير', 'var(--amber)')
+    + st(s.paid_leave_days, 'إجازة مدفوعة', 'var(--primary)') + st(hrs(s.overtime_minutes), 'إضافي') + st(money(s.deduction + s.late_deduction), 'خصومات وتأخير', 'var(--red)') + st(money(s.net_salary), 'الصافي');
+  $('emBonus').value = s.bonus || ''; $('emAdvance').value = s.advance || '';
+  $('emDed').textContent = s.deductions.length ? `الخصومات (${s.deductions.length}) · ${money(s.deduction)}` : '+ خصم';
+  ['emBonus', 'emAdvance', 'emSaveAdj'].forEach((k) => { $(k).disabled = !canAdjust; });
+  const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Baghdad' });
+  emRows = d.days.filter((r) => r.work_date <= today).map((r) => ({ ...r, employee_id: e.id, name: e.name }));
+  const canEdit = role === 'admin';
+  $('emTable').innerHTML = '<tr><th>التاريخ</th><th>اليوم</th><th>الحالة</th><th>الحضور</th><th>الانصراف</th><th>التأخير</th><th>ساعات العمل</th><th>إضافي</th>' + (canEdit ? '<th></th>' : '') + '</tr>' +
+    (emRows.length ? emRows.map((r, i) => `<tr style="${r.status === 'عطلة' ? 'color:var(--muted)' : ''}"><td dir="ltr">${r.work_date.slice(5)}</td><td>${DAYS[new Date(r.work_date + 'T00:00:00Z').getUTCDay()]}</td><td>${badge(r.status)}</td>
+      <td>${t5(r.check_in)}${offTag(r.in_offline, r.in_synced_at)}${manTag(r.in_manual, r.manual_note)}${netTag(r)}</td><td>${t5(r.check_out)}${offTag(r.out_offline, r.out_synced_at)}${manTag(r.out_manual, r.manual_note)}</td>
+      <td>${r.late_minutes ? r.late_minutes + ' د' : '—'}</td><td>${hrs(r.worked_minutes)}</td><td>${r.overtime_minutes ? hrs(r.overtime_minutes) : '—'}</td>
+      ${canEdit ? `<td>${r.status === 'عطلة' && !r.check_in ? '' : `<button class="secondary small-btn" onclick="emEdit(${i})">✏️ تعديل</button>`}</td>` : ''}</tr>`).join('')
+      : '<tr><td>ماكو أيام بعد بهذا الشهر</td></tr>');
+  $('emMsg').className = 'msg';
+  if (!$('emDlg').open) $('emDlg').showModal();
+};
+const emRefresh = async () => { await loadPayroll(); if ($('emDlg').open) await openEmpMonth(emId); };
+window.emEdit = (i) => {
+  shownRows = emRows; editPunch(i);
+  if (emRows[i].net_seen && !emRows[i].check_in) { $('puIn').value = emRows[i].net_seen.slice(0, 5); $('puNote').value = `اعتمدها المدير: موبايله كان على وايفاي الشركة من ${emRows[i].net_seen.slice(0, 5)}`; }
+  punchReload = emRefresh;
+};
+$('emClose').onclick = () => $('emDlg').close();
+$('emPrint').onclick = () => printSlip(emId);
+$('emDed').onclick = () => openDed(emId);
+$('dedDlg').addEventListener('close', () => { if ($('emDlg').open) openEmpMonth(emId); });
+$('emSaveAdj').onclick = async () => {
+  try {
+    await api('/api/admin/adjustments', { method: 'PUT', body: JSON.stringify({ employee_id: emId, month: $('pMonth').value, bonus: $('emBonus').value || 0, advance: $('emAdvance').value || 0 }) });
+    await emRefresh(); msg('emMsg', 'انحفظت ✅', true);
+  } catch (e) { msg('emMsg', e.message, false); }
+};
 window.printSlip = (id) => window.open(`payslip.html?employee_id=${id}&month=${$('pMonth').value}`, '_blank');
 
 // ----- الإحصائيات الشهرية -----
