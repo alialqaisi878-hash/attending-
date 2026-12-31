@@ -24,12 +24,15 @@
   .bar { text-align: center; margin: 16px; }
   .bar button { font-family: inherit; font-size: 16px; padding: 10px 20px; border: 0; border-radius: 8px; background: #1f6feb; color: #fff; cursor: pointer; }
   .wk { color: #777; }
-  @media print { body { background: #fff; } .sheet { margin: 0; width: auto; min-height: 0; padding: 0; } .bar { display: none; } }
+  /* بالطباعة نصغّر الجدول اليومي شوية حتى كل فورمة تطلع بورقة وحدة */
+  @media print { table { font-size: 9.5px; } th, td { padding: 1px 4px; } .money td { font-size: 12px; padding: 2.5px 6px; } .net td { font-size: 14px; }
+    h3 { margin: 6px 0 3px; } .info { margin: 6px 0; font-size: 12px; } .top h1 { font-size: 19px; } .sign { margin-top: 18px; } }
+  @media print { body { background: #fff; } .sheet { margin: 0; width: auto; min-height: 0; padding: 0; break-after: page; } .sheet:last-child { break-after: auto; } .bar { display: none; } }
 </style>
 </head>
 <body>
 <div class="bar"><button onclick="print()">🖨️ طباعة</button></div>
-<div class="sheet" id="sheet">جاري التحميل...</div>
+<div id="sheets"><div class="sheet" id="sheet">جاري التحميل...</div></div>
 <script src="common.js"></script>
 <script>
 const q = new URLSearchParams(location.search);
@@ -39,14 +42,11 @@ const api = makeApi(tokenKey, () => { $('sheet').textContent = 'سجّل دخو�
 const MONTHS = ['كانون الثاني', 'شباط', 'آذار', 'نيسان', 'أيار', 'حزيران', 'تموز', 'آب', 'أيلول', 'تشرين الأول', 'تشرين الثاني', 'كانون الأول'];
 const DAYS = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
 
-(async () => {
-  const url = isMe ? `/api/me/payslip?month=${q.get('month')}` : `/api/admin/payslip?employee_id=${q.get('employee_id')}&month=${q.get('month')}`;
-  try {
-    const d = await api(url);
+// فورمة موظف واحد
+function sheetHtml(d) {
     const e = d.employee, s = d.summary;
     const [y, m] = d.month.split('-').map(Number);
-    document.title = `فورمة راتب - ${e.name} - ${d.month}`;
-    $('sheet').innerHTML = `
+    return `
       <div class="top">
         <div><h1>${esc(d.company_name)}</h1><h2>كشف راتب وحضور شهر ${MONTHS[m - 1]} ${y}</h2></div>
         <div style="font-size:12px;text-align:left">تاريخ الطباعة<br>${new Date().toLocaleDateString('en-GB')}</div>
@@ -88,6 +88,25 @@ const DAYS = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربع�
       ${d.days.some((r) => r.in_offline || r.out_offline) ? '<p style="font-size:11px;margin:6px 0 0">* بصمة سُجّلت بدون نت وارتفعت لاحقاً.</p>' : ''}${d.days.some((r) => r.in_manual || r.out_manual) ? '<p style="font-size:11px;margin:4px 0 0">✎ وقت عدّله المدير.</p>' : ''}
       <p style="font-size:12px;margin-top:14px">أقر أنا الموقّع أدناه باستلامي صافي راتبي المذكور أعلاه وصحة بيانات الحضور.</p>
       <div class="sign"><div>توقيع الموظف</div><div>المحاسب</div><div>المدير</div></div>`;
+}
+(async () => {
+  const month = q.get('month');
+  try {
+    if (!isMe && q.get('all') === '1') {
+      // كل الفورمات سوة: فورمة لكل موظف فعّال، كل وحدة بصفحة
+      const { rows } = await api('/api/admin/payroll?month=' + month);
+      if (!rows.length) { $('sheet').textContent = 'ماكو موظفين.'; return; }
+      $('sheet').textContent = `جاري تحميل ${rows.length} فورمة...`;
+      const all = await Promise.all(rows.map((r) => api(`/api/admin/payslip?employee_id=${r.employee.id}&month=${month}`)));
+      document.title = `فورمات الرواتب - ${month} (${all.length})`;
+      document.querySelector('.bar button').textContent = `🖨️ طباعة كل الفورمات (${all.length})`;
+      $('sheets').innerHTML = all.map((d) => `<div class="sheet">${sheetHtml(d)}</div>`).join('');
+      return;
+    }
+    const url = isMe ? `/api/me/payslip?month=${month}` : `/api/admin/payslip?employee_id=${q.get('employee_id')}&month=${month}`;
+    const d = await api(url);
+    document.title = `فورمة راتب - ${d.employee.name} - ${d.month}`;
+    $('sheet').innerHTML = sheetHtml(d);
   } catch (e) { $('sheet').textContent = e.message; }
 })();
 </script>
