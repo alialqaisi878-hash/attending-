@@ -24,6 +24,7 @@
   .bar { text-align: center; margin: 16px; }
   .bar button { font-family: inherit; font-size: 16px; padding: 10px 20px; border: 0; border-radius: 8px; background: #1f6feb; color: #fff; cursor: pointer; }
   .wk { color: #777; }
+  .ledger-t { font-size: 10.5px; } .ledger-t td, .ledger-t th { padding: 3px 2px; }
   /* بالطباعة نصغّر الجدول اليومي شوية حتى كل فورمة تطلع بورقة وحدة */
   @media print { table { font-size: 9.5px; } th, td { padding: 1px 4px; } .money td { font-size: 12px; padding: 2.5px 6px; } .net td { font-size: 14px; }
     h3 { margin: 6px 0 3px; } .info { margin: 6px 0; font-size: 12px; } .top h1 { font-size: 19px; } .sign { margin-top: 18px; } }
@@ -89,18 +90,51 @@ function sheetHtml(d) {
       <p style="font-size:12px;margin-top:14px">أقر أنا الموقّع أدناه باستلامي صافي راتبي المذكور أعلاه وصحة بيانات الحضور.</p>
       <div class="sign"><div>توقيع الموظف</div><div>المحاسب</div><div>المدير</div></div>`;
 }
+// ورقة القيد المحاسبي: ملخص رواتب كل الموظفين + القيد، بورقة A4
+function ledgerHtml(rows, t, company, month) {
+  const [y, m] = month.split('-').map(Number);
+  const line = (l, v, cls) => `<tr class="${cls || ''}"><td>${l}</td><td>${money(v)}</td></tr>`;
+  return `
+    <div class="top">
+      <div><h1>${esc(company)}</h1><h2>القيد المحاسبي لرواتب شهر ${MONTHS[m - 1]} ${y}</h2></div>
+      <div style="font-size:12px;text-align:left">تاريخ الطباعة<br>${new Date().toLocaleDateString('en-GB')}</div>
+    </div>
+    <h3>ملخص رواتب الموظفين (${rows.length} موظف)</h3>
+    <table class="ledger-t"><tr><th>#</th><th>الاسم</th><th>الراتب</th><th>حضور</th><th>غياب</th><th>راتب الحضور</th><th>خصم التأخير</th><th>الإضافي</th><th>المكافآت</th><th>الخصومات</th><th>الإجمالي</th><th>السلف</th><th>الصافي</th></tr>
+    ${rows.map(({ employee: e, summary: x }, i) => `<tr><td>${i + 1}</td><td style="text-align:right">${esc(e.name)}</td><td>${num(x.base_salary)}</td><td>${x.present_days}</td><td>${x.absent_days}</td>
+      <td>${num(x.attendance_pay)}</td><td>${num(x.late_deduction)}</td><td>${num(x.overtime_pay)}</td><td>${num(x.bonus)}</td><td>${num(x.deduction)}</td><td>${num(x.gross_salary)}</td><td>${num(x.advance)}</td><td><b>${num(x.net_salary)}</b></td></tr>`).join('')}
+    <tr style="font-weight:700;background:#f2f2f2"><td></td><td style="text-align:right">المجموع</td><td>${num(t.base_salary)}</td><td>${t.present_days}</td><td>${t.absent_days}</td><td>${num(t.attendance_pay)}</td><td>${num(t.late_deduction)}</td>
+      <td>${num(t.overtime_pay)}</td><td>${num(t.bonus)}</td><td>${num(t.deduction)}</td><td>${num(t.gross_salary)}</td><td>${num(t.advance)}</td><td>${num(t.net_salary)}</td></tr></table>
+    <p style="font-size:10.5px;margin:4px 0 0">المبالغ بالدينار العراقي.</p>
+    <h3>القيد</h3>
+    <table class="money">
+      ${line('راتب أيام الحضور', t.attendance_pay)}${line('(-) خصم التأخير', t.late_deduction)}${line('(+) مبلغ الإضافي', t.overtime_pay)}
+      ${line('(+) المكافآت', t.bonus)}${line('(-) الخصومات', t.deduction)}${line('إجمالي الرواتب المستحقة', t.gross_salary)}
+      ${line('(-) السلف المستقطعة', t.advance)}${line('صافي الرواتب المدفوعة', t.net_salary, 'net')}
+    </table>
+    <div class="sign"><div>المحاسب</div><div>المدقق</div><div>المدير</div></div>`;
+}
+const num = (n) => Number(n || 0).toLocaleString('en-US');
 (async () => {
   const month = q.get('month');
   try {
+    if (!isMe && q.get('ledger') === '1') {
+      const [{ rows, totals }, set] = await Promise.all([api('/api/admin/payroll?month=' + month), api('/api/admin/settings').catch(() => ({}))]);
+      document.title = `القيد المحاسبي - ${month}`;
+      document.querySelector('.bar button').textContent = '🖨️ طباعة القيد';
+      $('sheet').innerHTML = ledgerHtml(rows, totals, set.company_name || '', month);
+      return;
+    }
     if (!isMe && q.get('all') === '1') {
       // كل الفورمات سوة: فورمة لكل موظف فعّال، كل وحدة بصفحة
-      const { rows } = await api('/api/admin/payroll?month=' + month);
+      const { rows, totals } = await api('/api/admin/payroll?month=' + month);
       if (!rows.length) { $('sheet').textContent = 'ماكو موظفين.'; return; }
       $('sheet').textContent = `جاري تحميل ${rows.length} فورمة...`;
       const all = await Promise.all(rows.map((r) => api(`/api/admin/payslip?employee_id=${r.employee.id}&month=${month}`)));
       document.title = `فورمات الرواتب - ${month} (${all.length})`;
       document.querySelector('.bar button').textContent = `🖨️ طباعة كل الفورمات (${all.length})`;
-      $('sheets').innerHTML = all.map((d) => `<div class="sheet">${sheetHtml(d)}</div>`).join('');
+      $('sheets').innerHTML = all.map((d) => `<div class="sheet">${sheetHtml(d)}</div>`).join('')
+        + `<div class="sheet">${ledgerHtml(rows, totals, all[0].company_name, month)}</div>`; // آخر ورقة: القيد المحاسبي
       return;
     }
     const url = isMe ? `/api/me/payslip?month=${month}` : `/api/admin/payslip?employee_id=${q.get('employee_id')}&month=${month}`;
