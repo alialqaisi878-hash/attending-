@@ -494,6 +494,60 @@ app.use((req, res, next) => {
 });
 app.use(express.json({ limit: '200kb' }));
 app.use(express.static(path.join(__dirname, 'public')));
+// ----- برنامج صقر أكد (ERPNext) يسحب الحضور: رابط قراءة بس، بمفتاح بالـ header -----
+// المفتاح ينخزن بصمته (sha256) بس. مفتاح واحد فعّال. ما يفتح أي رابط ثاني لأن الجلسات بجدول ثاني.
+const ERP_ORIGIN = 'https://erp.saqar-akd.com.iq';
+const ERP_START_DATE = '2027-01-02'; // أي يوم قبله ما يرجع
+const ERP_MAX_DAYS = 31;
+db.exec('CREATE TABLE IF NOT EXISTS erp_key (id INTEGER PRIMARY KEY CHECK (id = 1), hash TEXT NOT NULL, created_at TEXT NOT NULL)');
+const erpLimiter = {
+  max: 60, windowMs: 60 * 1000, hits: new Map(),
+  hit(key) {
+    const now = Date.now(), h = this.hits.get(key);
+    if (!h || now - h.first >= this.windowMs) { this.hits.set(key, { n: 1, first: now }); if (this.hits.size > 10000) this.hits.clear(); return true; }
+    return ++h.n <= this.max;
+  },
+  reset() { this.hits.clear(); },
+};
+function erpKeyValid(given) {
+  const row = db.prepare('SELECT hash FROM erp_key WHERE id = 1').get();
+  if (!row || !given) return false;
+  const a = crypto.createHash('sha256').update(String(given)).digest();
+  const b = Buffer.from(row.hash, 'hex');
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
+}
+function erpCors(req, res) {
+  res.setHeader('Vary', 'Origin');
+  res.setHeader('Cache-Control', 'no-store');
+  if (req.headers.origin === ERP_ORIGIN) {
+    res.setHeader('Access-Control-Allow-Origin', ERP_ORIGIN);
+    res.setHeader('Access-Control-Allow-Methods', 'GET, OPTIONS');
+    res.setHeader('Access-Control-Allow-Headers', 'Authorization');
+  }
+}
+const validDate = (d) => DATE_RE.test(d || '') && new Date(d + 'T00:00:00Z').toISOString().slice(0, 10) === d;
+app.options('/api/erp/attendance', (req, res) => { erpCors(req, res); res.status(204).end(); });
+app.get('/api/erp/attendance', (req, res) => {
+  erpCors(req, res);
+  if (!erpLimiter.hit(req.ip)) return res.status(429).json({ error: 'طلبات كثيرة، حاول بعد دقيقة' });
+  const m = /^Bearer\s+(\S+)$/.exec(req.headers.authorization || '');
+  if (!m || !erpKeyValid(m[1])) return res.status(401).json({ error: 'المفتاح غلط أو ماكو مفتاح' });
+  let { from, to } = req.query;
+  if (typeof from !== 'string' || typeof to !== 'string' || !validDate(from) || !validDate(to) || from > to) {
+    return res.status(400).json({ error: 'حدد from و to بصيغة YYYY-MM-DD' });
+  }
+  if (datesBetween(from, to).length > ERP_MAX_DAYS) return res.status(400).json({ error: `أطول مدة ${ERP_MAX_DAYS} يوم` });
+  const today = nowParts().date;
+  if (from < ERP_START_DATE) from = ERP_START_DATE;
+  if (to > today) to = today;
+  const int = (v) => Math.round(Number(v) || 0);
+  const rows = from > to ? [] : report(from, to).map((r) => ({
+    work_date: r.work_date, username: r.username, emp_name: r.name, status: r.status,
+    check_in: r.check_in || null, check_out: r.check_out || null,
+    late_minutes: int(r.late_minutes), overtime_minutes: int(r.overtime_minutes), worked_minutes: int(r.worked_minutes),
+  }));
+  res.json({ rows });
+});
 app.post('/api/logout', (req, res) => {
   db.prepare('DELETE FROM sessions WHERE token = ?').run(tokenHash((req.headers.authorization || '').replace('Bearer ', '')));
   res.json({ ok: true });
@@ -685,6 +739,23 @@ app.post('/api/admin/webhook-test', admin, async (req, res) => {
   const r = await sendWebhook(payload, url);
   if (r.ok) return res.json({ ok: true, status: r.status });
   res.status(400).json({ error: r.status ? `n8n رد بخطأ ${r.status}. تأكد إن الـ workflow مفعّل والرابط Production.` : `ما وصل لـ n8n: ${r.error}` });
+});
+// مفتاح برنامج صقر أكد: المدير بس. المفتاح يطلع مرة وحدة وما ينحفظ إلا بصمته
+app.get('/api/admin/erp-key', admin, (req, res) => {
+  const row = db.prepare('SELECT created_at FROM erp_key WHERE id = 1').get();
+  res.json({ active: !!row, created_at: row ? row.created_at : null });
+});
+app.post('/api/admin/erp-key', admin, (req, res) => {
+  const key = 'sak_' + crypto.randomBytes(32).toString('base64url');
+  const hash = crypto.createHash('sha256').update(key).digest('hex');
+  db.prepare(`INSERT INTO erp_key(id, hash, created_at) VALUES (1, ?, datetime('now'))
+    ON CONFLICT(id) DO UPDATE SET hash = excluded.hash, created_at = excluded.created_at`).run(hash);
+  logChange('admin', null, 'مفتاح برنامج صقر أكد', null, 'مفتاح جديد (القديم بطل)');
+  res.json({ ok: true, key });
+});
+app.delete('/api/admin/erp-key', admin, (req, res) => {
+  if (db.prepare('DELETE FROM erp_key').run().changes) logChange('admin', null, 'مفتاح برنامج صقر أكد', 'فعّال', 'ملغي');
+  res.json({ ok: true });
 });
 // تعديل البصمة يدوياً (المدير بس): للموظف اللي نسى يبصم. الوقت المعدّل ينعلّم ويبين بالتقارير
 app.put('/api/admin/attendance', admin, (req, res) => {
@@ -1250,4 +1321,4 @@ if (require.main === module) {
   const purge = () => db.prepare('DELETE FROM sessions WHERE expires < ?').run(Date.now());
   purge(); setInterval(purge, 6 * 3600 * 1000);
 }
-module.exports = { app, db, distanceM, nowParts, reminderTick, netOf, loginLimiter, report, payroll, activeEmployees, getSettings };
+module.exports = { app, db, distanceM, nowParts, reminderTick, netOf, loginLimiter, erpLimiter, report, payroll, activeEmployees, getSettings };

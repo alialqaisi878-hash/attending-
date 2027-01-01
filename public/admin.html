@@ -156,6 +156,15 @@
         <label>رابط Webhook من n8n (Production URL)</label><input id="sWebhook" dir="ltr" placeholder="https://.../webhook/...">
         <button class="secondary" style="margin-top:8px" id="sWebhookTest">تجربة الرابط</button>
         <div class="msg" id="whMsg"></div>
+        <h3>مفتاح برنامج صقر أكد</h3>
+        <p class="muted" style="margin-top:0">برنامج صقر أكد (ERPNext) يسحب الحضور بهذا المفتاح. المفتاح يقرا الحضور بس، ما يعدّل ولا يفتح أي شي ثاني. يطلع مرة وحدة بس، انسخه وحطه ببرنامج صقر أكد. إذا سويت مفتاح جديد القديم يبطل.</p>
+        <div id="erpKeyState" class="muted"></div>
+        <div class="row" style="margin-top:8px">
+          <button class="secondary" id="erpKeyNew">مفتاح برنامج صقر أكد</button>
+          <button class="secondary" id="erpKeyDel">إلغاء المفتاح</button>
+        </div>
+        <input id="erpKeyShow" dir="ltr" readonly class="hidden" style="margin-top:8px" onclick="this.select()">
+        <div class="msg" id="erpKeyMsg"></div>
         <h3>التنبيهات</h3>
         <label>تذكير قبل بداية الدوام بـ (دقائق)</label><input type="number" min="0" id="sRB">
         <label>تذكير ثاني إذا ما بصم بعد بداية الدوام بـ (دقائق)</label><input type="number" min="0" id="sRL">
@@ -721,7 +730,7 @@ async function loadSettings() {
   settings = await api('/api/admin/settings');
   $('sLat').value = settings.location_lat; $('sLng').value = settings.location_lng; $('sRadius').value = settings.location_radius;
   $('sCompany').value = settings.company_name; $('sAllowance').value = settings.late_allowance; $('sLateRate').value = settings.late_hour_rate; $('sOTRate').value = settings.overtime_hour_rate; $('sMonthDays').value = settings.month_days; $('sWebhook').value = settings.webhook_url || ''; $('sLeaveMonthly').value = settings.leave_monthly; $('sLeaveStart').value = settings.leave_start_month; $('sDeviceLock').checked = settings.device_lock === '1'; $('sWifi').checked = settings.wifi_detect === '1';
-  loadNets();
+  loadNets(); loadErpKey();
   api('/api/admin/changes').then((list) => {
     const fmt = (at) => new Date(at.replace(' ', 'T') + 'Z').toLocaleString('en-GB', { timeZone: 'Asia/Baghdad', dateStyle: 'short', timeStyle: 'short' });
     $('changesTable').innerHTML = list.length ? '<tr><th>الوقت</th><th>منو</th><th>الموظف</th><th>التغيير</th><th>كان</th><th>صار</th></tr>' + list.map((c) =>
@@ -764,6 +773,26 @@ $('sWebhookTest').onclick = async () => {
   msg('whMsg', 'جاري الإرسال...', true);
   try { await api('/api/admin/webhook-test', { method: 'POST', body: JSON.stringify({ url: $('sWebhook').value }) }); msg('whMsg', 'وصلت لـ n8n ✅ لا تنسى تضغط «حفظ الإعدادات».', true); }
   catch (e) { msg('whMsg', e.message, false); }
+};
+async function loadErpKey() {
+  try {
+    const k = await api('/api/admin/erp-key');
+    $('erpKeyState').innerHTML = k.active ? `✅ فيه مفتاح فعّال (انسوى <bdi dir="ltr">${esc(k.created_at)}</bdi> UTC)` : 'ماكو مفتاح، برنامج صقر أكد ما يگدر يسحب.';
+    $('erpKeyDel').classList.toggle('hidden', !k.active);
+  } catch (e) { $('erpKeyState').textContent = e.message; }
+}
+$('erpKeyNew').onclick = async () => {
+  if (!confirm('نسوي مفتاح جديد؟ إذا اكو مفتاح قديم راح يبطل.')) return;
+  try {
+    const d = await api('/api/admin/erp-key', { method: 'POST' });
+    $('erpKeyShow').value = d.key; $('erpKeyShow').classList.remove('hidden'); $('erpKeyShow').select();
+    msg('erpKeyMsg', 'انسخ المفتاح هسه وحطه ببرنامج صقر أكد. ما راح يطلع مرة ثانية.', true); loadErpKey();
+  } catch (e) { msg('erpKeyMsg', e.message, false); }
+};
+$('erpKeyDel').onclick = async () => {
+  if (!confirm('تلغي المفتاح؟ برنامج صقر أكد يوقف سحب الحضور لحد ما تسوي مفتاح جديد.')) return;
+  try { await api('/api/admin/erp-key', { method: 'DELETE' }); $('erpKeyShow').value = ''; $('erpKeyShow').classList.add('hidden'); msg('erpKeyMsg', 'انلغى المفتاح', true); loadErpKey(); }
+  catch (e) { msg('erpKeyMsg', e.message, false); }
 };
 $('rsBtn').onclick = async () => {
   if ($('rsConfirm').value.trim() !== 'تصفير') return msg('rsMsg', 'اكتب كلمة «تصفير» بالمربع', false);
