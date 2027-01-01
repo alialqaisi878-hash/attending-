@@ -17,7 +17,7 @@ test.before(async () => {
   srv = app.listen(0); base = `http://localhost:${srv.address().port}`;
   adminToken = (await (await call('POST', '/api/admin/login', {}, { password: 'secret' })).json()).token;
   const sh = db.prepare('SELECT id FROM shifts ORDER BY start LIMIT 1').get(); // 7:00 - 3:30، الإضافي من 4
-  for (const [u, n] of [['alaa', 'علاء'], ['noor', 'نور']]) {
+  for (const [u, n] of [['alaa', 'علاء'], ['noor', 'نور'], ['ibrahimahmed', 'ابراهيم']]) {
     assert.ok((await adm('POST', '/api/admin/employees', { username: u, name: n, password: 'pass1234', salary: 900000, shift_id: sh.id })).ok);
   }
   const id = (u) => db.prepare('SELECT id FROM employees WHERE username = ?').get(u).id;
@@ -54,7 +54,8 @@ test('valid key returns the report values exactly', async () => {
   assert.equal(r.status, 200);
   const { rows } = await r.json();
   const rep = await (await adm('GET', '/api/admin/report?from=2027-01-02&to=2027-01-03')).json();
-  assert.equal(rows.length, rep.length); assert.equal(rows.length, 4); // موظفين × يومين
+  assert.equal(rep.length, 6); assert.equal(rows.length, 4); // بس اللي عندهم حساب بصقر أكد: موظفين × يومين
+  assert.ok(!rows.some((x) => x.username === 'ibrahimahmed'));
   for (const x of rows) {
     const y = rep.find((q) => q.work_date === x.work_date && q.username === x.username);
     assert.deepEqual(x, { work_date: y.work_date, username: y.username, emp_name: y.name, status: y.status, check_in: y.check_in, check_out: y.check_out,

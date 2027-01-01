@@ -499,6 +499,8 @@ app.use(express.static(path.join(__dirname, 'public')));
 const ERP_ORIGIN = 'https://erp.saqar-akd.com.iq';
 const ERP_START_DATE = '2027-01-02'; // أي يوم قبله ما يرجع
 const ERP_MAX_DAYS = 31;
+// بس الموظفين اللي عندهم حساب ببرنامج صقر أكد (الجدول بملف erp-users.json)
+const ERP_USERS = (() => { try { return new Set(Object.keys(require('./erp-users.json')).filter((k) => k !== '_')); } catch { return new Set(); } })();
 db.exec('CREATE TABLE IF NOT EXISTS erp_key (id INTEGER PRIMARY KEY CHECK (id = 1), hash TEXT NOT NULL, created_at TEXT NOT NULL)');
 const erpLimiter = {
   max: 60, windowMs: 60 * 1000, hits: new Map(),
@@ -541,7 +543,7 @@ app.get('/api/erp/attendance', (req, res) => {
   if (from < ERP_START_DATE) from = ERP_START_DATE;
   if (to > today) to = today;
   const int = (v) => Math.round(Number(v) || 0);
-  const rows = from > to ? [] : report(from, to).map((r) => ({
+  const rows = from > to ? [] : report(from, to).filter((r) => ERP_USERS.has(r.username)).map((r) => ({
     work_date: r.work_date, username: r.username, emp_name: r.name, status: r.status,
     check_in: r.check_in || null, check_out: r.check_out || null,
     late_minutes: int(r.late_minutes), overtime_minutes: int(r.overtime_minutes), worked_minutes: int(r.worked_minutes),
